@@ -23,6 +23,7 @@ export interface ServiceTypes {
   'user-details': any
   members: any
   'members/count': any
+  posts: any
   'sign-in-links': any
   'sign-in-tokens': any
   authentication: AuthenticationService

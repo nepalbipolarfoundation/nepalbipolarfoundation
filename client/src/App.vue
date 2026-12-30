@@ -18,7 +18,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useAuthStore } from "./stores/auth";
-import { SERVER_URL } from "./feathers";
+import feathers, { SERVER_URL, type Post } from "./feathers";
 import Login from "./components/Login.vue";
 import Dashboard from "./components/Dashboard.vue";
 
@@ -50,6 +50,40 @@ async function loadMemberCount(): Promise<void> {
   }
 }
 
+// ---- Posts (written by the super admin, shown here) ----
+// Three at a time, newest first; the section is hidden until the
+// first post exists, and hidden again if loading fails.
+const POSTS_PAGE_SIZE = 3;
+const posts = ref<Post[]>([]);
+const postsTotal = ref(0);
+const postsPage = ref(1);
+const postsTotalPages = computed(() => Math.max(1, Math.ceil(postsTotal.value / POSTS_PAGE_SIZE)));
+
+async function loadPosts(): Promise<void> {
+  try {
+    const result = await feathers.service("posts").find({
+      query: { $limit: POSTS_PAGE_SIZE, $skip: (postsPage.value - 1) * POSTS_PAGE_SIZE },
+    });
+    posts.value = result.data;
+    postsTotal.value = result.total;
+    if (postsPage.value > postsTotalPages.value) {
+      postsPage.value = postsTotalPages.value;
+      await loadPosts();
+    }
+  } catch {
+    posts.value = [];
+    postsTotal.value = 0;
+  }
+}
+
+function goPostsPage(next: number): void {
+  postsPage.value = Math.min(postsTotalPages.value, Math.max(1, next));
+  void loadPosts();
+}
+
+const postDate = (value: string): string =>
+  new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
 // ---- On app start ----
 // A link from the email carries ?signin=<token>: trade it for a session,
 // then take the token out of the address bar. Otherwise restore a saved
@@ -62,6 +96,7 @@ onMounted(async () => {
   }
   await auth.restore();
   await loadMemberCount();
+  await loadPosts();
 });
 </script>
 
@@ -138,6 +173,27 @@ onMounted(async () => {
               </ul>
             </div>
           </div>
+        </section>
+
+        <section class="posts-section" v-if="posts.length">
+          <div class="posts-head">
+            <h2>News &amp; posts</h2>
+            <span class="posts-sub">From the foundation</span>
+          </div>
+          <div class="post-grid">
+            <article class="card post-card" v-for="p in posts" :key="p._id">
+              <p class="post-meta">
+                {{ postDate(p.createdAt) }}<span v-if="p.authorName"> · by {{ p.authorName }}</span>
+              </p>
+              <h3>{{ p.title }}</h3>
+              <p class="post-body">{{ p.body }}</p>
+            </article>
+          </div>
+          <nav class="posts-pager" v-if="postsTotalPages > 1" aria-label="Posts pages">
+            <button :disabled="postsPage === 1" @click="goPostsPage(postsPage - 1)">‹ Previous</button>
+            <span>Page {{ postsPage }} of {{ postsTotalPages }}</span>
+            <button :disabled="postsPage === postsTotalPages" @click="goPostsPage(postsPage + 1)">Next ›</button>
+          </nav>
         </section>
 
         <footer class="site-footer">
@@ -332,6 +388,76 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ---------- Posts ---------- */
+.posts-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+.posts-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+.posts-head h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #173d24;
+}
+.posts-sub {
+  color: #6b7a70;
+  font-size: 0.92rem;
+}
+.post-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+.post-card h3 {
+  margin: 0.2rem 0 0.6rem;
+  font-size: 1.25rem;
+  color: #173d24;
+}
+.post-meta {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #1d7a3a;
+}
+.post-body {
+  margin: 0;
+  color: #3c4c41;
+  white-space: pre-line;
+}
+.posts-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  color: #555;
+  font-size: 0.92rem;
+}
+.posts-pager button {
+  padding: 0.5rem 1rem;
+  border: 1px solid #cfe3d2;
+  border-radius: 999px;
+  background: #fff;
+  color: #1d7a3a;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.posts-pager button:hover:not(:disabled) {
+  background: #e8f3ec;
+}
+.posts-pager button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* ---------- Footer ---------- */

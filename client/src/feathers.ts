@@ -51,6 +51,17 @@ export interface Member {
   avatar: string | null
 }
 
+// A news post written by the super admin, shown on the home page.
+export interface Post {
+  _id: string
+  title: string
+  body: string
+  authorName: string | null
+  authorEmail: string | null
+  createdAt: string
+  updatedAt: string
+}
+
 // Which services exist, and their typed methods. This is what makes
 // `feathers.service('users').create(...)` fully type-checked.
 export interface ServiceTypes {
@@ -75,6 +86,13 @@ export interface ServiceTypes {
       address?: string; district?: string; membershipType?: string
       emergencyName?: string; emergencyPhone?: string
     }): Promise<Member>
+  }
+  posts: {
+    find(params?: { query?: { $limit?: number; $skip?: number } }): Promise<{ data: Post[]; total: number; limit: number; skip: number }>
+    get(id: string): Promise<Post>
+    create(data: { title: string; body: string }): Promise<Post>
+    patch(id: string, data: { title?: string; body?: string }): Promise<Post>
+    remove(id: string): Promise<Post>
   }
   'sign-in-links': {
     create(data: { email: string }): Promise<{ message: string }>

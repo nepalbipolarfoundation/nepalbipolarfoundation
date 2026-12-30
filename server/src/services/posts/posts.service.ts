@@ -1,0 +1,149 @@
+// ============================================================
+// posts.service.ts — News posts for the home page, kept in Turso.
+//
+//   GET    /posts          public: newest first, paged
+//                          (?$limit=&$skip=) → { data, total, limit, skip }
+//   GET    /posts/:id      public
+//   POST   /posts          SUPER_ADMIN only
+//   PATCH  /posts/:id      SUPER_ADMIN only
+//   DELETE /posts/:id      SUPER_ADMIN only
+//
+// The home page reads the list; the dashboard's Posts screen
+// (super admin only) writes it.
+// ============================================================
+
+import { authenticate } from '@feathersjs/authentication'
+import { BadRequest, Forbidden } from '@feathersjs/errors'
+import type { HookContext } from '@feathersjs/feathers'
+import { isSuperAdmin } from '../../roles.js'
+import { turso } from '../../turso.js'
+import { tursoService, type Row } from '../../turso-service.js'
+import type { Application } from '../../types.js'
+import { postsTable } from './posts.model.js'
+
+export interface Post {
+  _id: string
+  title: string
+  body: string
+  authorName: string | null
+  authorEmail: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+const MAX_TITLE = 200
+const MAX_BODY = 10_000
+const DEFAULT_LIMIT = 5
+const MAX_LIMIT = 50
+
+// The table's own service, for storage; the methods below add
+// validation, paging and the super-admin gate around it.
+const store = tursoService(postsTable)
+
+function refusal(data: { title?: unknown; body?: unknown }): { field: string; message: string } | null {
+  if (typeof data.title !== 'string' || !data.title.trim()) {
+    return { field: 'title', message: 'A title is required.' }
+  }
+  if (data.title.trim().length > MAX_TITLE) {
+    return { field: 'title', message: `Keep the title under ${MAX_TITLE} characters.` }
+  }
+  if (typeof data.body !== 'string' || !data.body.trim()) {
+    return { field: 'body', message: 'Write something for the post.' }
+  }
+  if (data.body.trim().length > MAX_BODY) {
+    return { field: 'body', message: `Keep the post under ${MAX_BODY} characters.` }
+  }
+  return null
+}
+
+const pageArgs = (query: Row): { limit: number; skip: number } => {
+  const rawLimit = Number(query.$limit ?? DEFAULT_LIMIT)
+  const limit = Number.isFinite(rawLimit) ? Math.min(MAX_LIMIT, Math.max(1, Math.trunc(rawLimit))) : DEFAULT_LIMIT
+  const rawSkip = Number(query.$skip ?? 0)
+  const skip = Number.isFinite(rawSkip) ? Math.max(0, Math.trunc(rawSkip)) : 0
+  return { limit, skip }
+}
+
+// Only a super admin may write, edit or delete posts.
+const requireSuperAdmin = (context: HookContext): void => {
+  if (!isSuperAdmin(context.params.user)) {
+    throw new Forbidden('Only a super admin can write posts.')
+  }
+}
+
+interface Caller {
+  name?: unknown
+  email?: unknown
+}
+
+const posts = {
+  async find(params: { query?: Row } = {}): Promise<{ data: Post[]; total: number; limit: number; skip: number }> {
+    const { limit, skip } = pageArgs(params.query ?? {})
+    const totalResult = await turso().execute('SELECT COUNT(*) AS n FROM posts')
+    const total = Number((totalResult.rows[0] as unknown as Record<string, unknown>).n)
+    const result = await turso().execute({
+      sql: 'SELECT * FROM posts ORDER BY createdAt DESC LIMIT ? OFFSET ?',
+      args: [limit, skip],
+    })
+    const data = result.rows.map((row) => {
+      const r = row as unknown as Record<string, unknown>
+      return {
+        _id: String(r._id),
+        title: String(r.title),
+        body: String(r.body),
+        authorName: (r.authorName as string | null) ?? null,
+        authorEmail: (r.authorEmail as string | null) ?? null,
+        createdAt: String(r.createdAt),
+        updatedAt: String(r.updatedAt),
+      }
+    })
+    return { data, total, limit, skip }
+  },
+
+  async get(id: string): Promise<Post> {
+    return (await store.get(id)) as unknown as Post
+  },
+
+  async create(data: Row, params: { user?: Caller } = {}): Promise<Post> {
+    const problem = refusal(data)
+    if (problem) throw new BadRequest(problem.message, { errors: { [problem.field]: problem.message } })
+    const user = params.user
+    return (await store.create({
+      title: String(data.title).trim().slice(0, MAX_TITLE),
+      body: String(data.body).trim().slice(0, MAX_BODY),
+      authorName: typeof user?.name === 'string' ? user.name : null,
+      authorEmail: typeof user?.email === 'string' ? user.email : null,
+    })) as unknown as Post
+  },
+
+  async patch(id: string, data: Row): Promise<Post> {
+    const current = (await store.get(id)) as unknown as Post
+    const merged = {
+      title: typeof data.title === 'string' ? data.title : current.title,
+      body: typeof data.body === 'string' ? data.body : current.body,
+    }
+    const problem = refusal(merged)
+    if (problem) throw new BadRequest(problem.message, { errors: { [problem.field]: problem.message } })
+    return (await store.patch(id, {
+      title: merged.title.trim().slice(0, MAX_TITLE),
+      body: merged.body.trim().slice(0, MAX_BODY),
+    })) as unknown as Post
+  },
+
+  async remove(id: string): Promise<Post> {
+    return (await store.remove(id)) as unknown as Post
+  },
+}
+
+export const postsService = (app: Application): void => {
+  app.use('posts', posts as never)
+
+  app.service('posts').hooks({
+    before: {
+      // Reading is public (the home page); writing is the super admin's.
+      create: [authenticate('jwt'), requireSuperAdmin],
+      patch: [authenticate('jwt'), requireSuperAdmin],
+      remove: [authenticate('jwt'), requireSuperAdmin],
+    },
+  })
+}

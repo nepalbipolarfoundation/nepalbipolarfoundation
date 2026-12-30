@@ -4,7 +4,7 @@
 // What happens here, step by step:
 //   1. Import the configured Feathers app (created in app.ts).
 //   2. Create the Turso tables if they are not there yet.
-//   3. Start the HTTP server on the port from config/default.json.
+//   3. Start the HTTP server on $PORT, or config/default.json locally.
 //
 // Note: we run TypeScript directly with `tsx` (no build step).
 // ============================================================
@@ -16,9 +16,9 @@ import { userDetailsTable } from './services/user-details/user-details.model.js'
 import { ensureMembersTable } from './services/members/members.service.js'
 import { signInLinksTable } from './services/sign-in/sign-in-links.model.js'
 
-// Read the port from config/default.json (value: 3030).
-// TypeScript knows this is a number because of our Configuration type.
-const port: number = app.get('port')
+// The port: $PORT when the host provides one (Render does), else
+// config/default.json (value: 3030 for local dev and Docker).
+const port: number = Number(process.env.PORT) || app.get('port')
 
 // Start everything. async/await makes the code read top to bottom.
 async function start(): Promise<void> {

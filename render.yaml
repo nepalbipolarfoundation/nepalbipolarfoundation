@@ -1,0 +1,33 @@
+# Render Blueprint — creates the web service for this repo.
+# In Render: New → Blueprint, pick nepalbipolarfoundation/nepalbipolarfoundation.
+# Then fill in the secret env vars below (same values as the local .env).
+# PORT is set by Render itself; the server listens on it (see server/src/index.ts).
+services:
+  - type: web
+    name: nepalbipolarfoundation
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: db_url
+        sync: false
+      - key: db_token
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      # The public address written into sign-in links: this service's
+      # Render URL, e.g. https://nepalbipolarfoundation.onrender.com
+      - key: PUBLIC_APP_URL
+        sync: false

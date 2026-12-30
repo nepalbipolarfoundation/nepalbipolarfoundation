@@ -33,7 +33,7 @@ export interface Post {
 
 const MAX_TITLE = 200
 const MAX_BODY = 10_000
-const DEFAULT_LIMIT = 5
+const DEFAULT_LIMIT = 3
 const MAX_LIMIT = 50
 
 // The table's own service, for storage; the methods below add

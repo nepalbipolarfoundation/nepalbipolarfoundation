@@ -4,7 +4,7 @@
   Write, edit and delete the posts shown on the home page.
   The server enforces the same rule (posts.service.ts): only
   SUPER_ADMIN may write; reading is public. The list is paged
-  five at a time, like the home page section.
+  three at a time, like the home page section.
 ============================================================ -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
@@ -13,7 +13,7 @@ import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
 
-const PAGE_SIZE = 5
+const PAGE_SIZE = 3
 const posts = ref<Post[]>([])
 const total = ref(0)
 const page = ref(1)

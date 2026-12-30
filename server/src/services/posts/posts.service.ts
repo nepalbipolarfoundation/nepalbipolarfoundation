@@ -111,7 +111,8 @@ const posts = {
     return (await store.create({
       title: String(data.title).trim().slice(0, MAX_TITLE),
       body: String(data.body).trim().slice(0, MAX_BODY),
-      authorName: typeof user?.name === 'string' ? user.name : null,
+      // Posts speak for the foundation, not for the admin personally.
+      authorName: 'Nepal Bipolar Foundation',
       authorEmail: typeof user?.email === 'string' ? user.email : null,
     })) as unknown as Post
   },

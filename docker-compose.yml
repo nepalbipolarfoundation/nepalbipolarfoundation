@@ -33,8 +33,10 @@ services:
       - SMTP_USER=${SMTP_USER}
       - SMTP_PASS=${SMTP_PASS}
       - MAIL_FROM=${MAIL_FROM}
-      # The address written into the links: the site the browser opens.
-      - PUBLIC_APP_URL=${PUBLIC_APP_URL:-http://localhost:3030}
+      # The addresses written into sign-in links, chosen by the
+      # host the request came from (see sign-in.service.ts).
+      - PUBLIC_APP_URL=${PUBLIC_APP_URL:-https://nepalbipolarfoundation.org}
+      - LOCAL_APP_URL=${LOCAL_APP_URL:-http://localhost:5173}
     ports:
       # Expose the app (frontend + API) on http://localhost:3030.
       - "3030:3030"

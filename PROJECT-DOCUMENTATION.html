@@ -630,7 +630,9 @@ SMTP_SECURE=false
 SMTP_USER=&lt;your Brevo login email&gt;
 SMTP_PASS=&lt;your Brevo SMTP key&gt;
 MAIL_FROM=Nepal Bipolar Foundation &lt;nepal.bipolar.foundation@gmail.com&gt;
-PUBLIC_APP_URL=http://localhost:5173</code></pre>
+PUBLIC_APP_URL=https://nepalbipolarfoundation.org
+LOCAL_APP_URL=http://localhost:5173</code></pre>
+      <p>Sign-in links use the <code>LOCAL_APP_URL</code> when the request comes from a local host (localhost / 127.0.0.1) and <code>PUBLIC_APP_URL</code> when it comes from the public domain (<code>appBaseUrl</code> in <code>sign-in.service.ts</code>); with no request host, Render/production gets the public URL and local dev the local one.</p>
     </section>
 
     <section id="server-members">

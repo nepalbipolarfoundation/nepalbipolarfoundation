@@ -33,8 +33,10 @@ services:
         sync: false
       - key: MAIL_FROM
         sync: false
-      # Optional: the public address written into sign-in links.
-      # Unset, the server defaults to https://nepalbipolarfoundation.org
-      # on Render (see appBaseUrl in sign-in.service.ts).
+      # The address written into sign-in links, chosen by the host
+      # the request came from (see appBaseUrl in sign-in.service.ts):
+      # the public domain here, LOCAL_APP_URL on a local machine.
       - key: PUBLIC_APP_URL
-        sync: false
+        value: https://nepalbipolarfoundation.org
+      - key: LOCAL_APP_URL
+        value: http://localhost:5173

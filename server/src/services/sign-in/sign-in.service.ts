@@ -33,21 +33,45 @@ const hash = (token: string): string => createHash('sha256').update(token).diges
 const escape = (text: string): string =>
   text.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] ?? ch)
 
-// Where the emailed link points. An explicit PUBLIC_APP_URL always
-// wins. Otherwise the environment decides: on Render (which sets
-// RENDER=true) the public domain, anywhere else local development.
-// Without this, a Render deploy that forgot the variable emailed
-// links to http://localhost:5173 — useless to the reader.
-function appBaseUrl(): string {
-  const configured = process.env.PUBLIC_APP_URL?.trim()
-  if (configured) return configured.replace(/\/$/, '')
-  if (process.env.RENDER === 'true' || process.env.NODE_ENV === 'production') {
-    return 'https://nepalbipolarfoundation.org'
-  }
-  return 'http://localhost:5173'
+// Where the emailed link points, chosen by where the sign-in was
+// asked for:
+//
+//   PUBLIC_APP_URL=https://nepalbipolarfoundation.org   (the live site)
+//   LOCAL_APP_URL=http://localhost:5173                 (local dev)
+//
+// A request from a local host (localhost / 127.0.0.1) gets the
+// LOCAL_APP_URL link; a request from the public domain gets the
+// PUBLIC_APP_URL link. With no request host (internal calls), the
+// environment decides: on Render (RENDER=true) or production the
+// public domain, anywhere else local. Each variable falls back to
+// its usual default when unset.
+const trimmed = (value: string | undefined): string | undefined => {
+  const text = value?.trim()
+  return text ? text.replace(/\/$/, '') : undefined
 }
 
-async function sendLink(data: Record<string, unknown>, app: Application): Promise<{ message: string }> {
+interface LinkParams {
+  headers?: Record<string, unknown>
+  req?: { headers?: Record<string, unknown> }
+}
+
+function appBaseUrl(params?: LinkParams): string {
+  const hostValue = params?.headers?.host ?? params?.req?.headers?.host
+  const host = typeof hostValue === 'string' ? hostValue.trim().toLowerCase() : ''
+  const localAppUrl = trimmed(process.env.LOCAL_APP_URL) ?? 'http://localhost:5173'
+  const publicAppUrl = trimmed(process.env.PUBLIC_APP_URL) ?? 'https://nepalbipolarfoundation.org'
+
+  if (host) {
+    return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) ? localAppUrl : publicAppUrl
+  }
+  return process.env.RENDER === 'true' || process.env.NODE_ENV === 'production' ? publicAppUrl : localAppUrl
+}
+
+async function sendLink(
+  data: Record<string, unknown>,
+  app: Application,
+  params?: LinkParams,
+): Promise<{ message: string }> {
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : ''
   if (!EMAIL.test(email)) {
     throw new BadRequest('Enter a valid email address.', { errors: { email: 'Enter a valid email address.' } })
@@ -82,7 +106,7 @@ async function sendLink(data: Record<string, unknown>, app: Application): Promis
   })
 
   const who = escape(String(account.name))
-  const base = appBaseUrl()
+  const base = appBaseUrl(params)
   const url = `${base}/?signin=${token}`
   await sendMail({
     to: email,
@@ -111,6 +135,8 @@ async function redeem(data: Record<string, unknown>, app: Application): Promise<
 }
 
 export const signIn = (app: Application): void => {
-  app.use('sign-in-links', { create: (data: Record<string, unknown>) => sendLink(data, app) } as never)
+  app.use('sign-in-links', {
+    create: (data: Record<string, unknown>, params?: LinkParams) => sendLink(data, app, params),
+  } as never)
   app.use('sign-in-tokens', { create: (data: Record<string, unknown>) => redeem(data, app) } as never)
 }

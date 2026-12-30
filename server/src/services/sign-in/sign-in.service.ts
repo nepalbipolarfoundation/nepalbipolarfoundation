@@ -33,6 +33,20 @@ const hash = (token: string): string => createHash('sha256').update(token).diges
 const escape = (text: string): string =>
   text.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] ?? ch)
 
+// Where the emailed link points. An explicit PUBLIC_APP_URL always
+// wins. Otherwise the environment decides: on Render (which sets
+// RENDER=true) the public domain, anywhere else local development.
+// Without this, a Render deploy that forgot the variable emailed
+// links to http://localhost:5173 — useless to the reader.
+function appBaseUrl(): string {
+  const configured = process.env.PUBLIC_APP_URL?.trim()
+  if (configured) return configured.replace(/\/$/, '')
+  if (process.env.RENDER === 'true' || process.env.NODE_ENV === 'production') {
+    return 'https://nepalbipolarfoundation.org'
+  }
+  return 'http://localhost:5173'
+}
+
 async function sendLink(data: Record<string, unknown>, app: Application): Promise<{ message: string }> {
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : ''
   if (!EMAIL.test(email)) {
@@ -68,7 +82,7 @@ async function sendLink(data: Record<string, unknown>, app: Application): Promis
   })
 
   const who = escape(String(account.name))
-  const base = (process.env.PUBLIC_APP_URL ?? 'http://localhost:5173').replace(/\/$/, '')
+  const base = appBaseUrl()
   const url = `${base}/?signin=${token}`
   await sendMail({
     to: email,

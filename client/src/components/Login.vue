@@ -46,10 +46,6 @@ async function submit(): Promise<void> {
       </button>
     </form>
     <p class="hint">New here? Entering your email creates your member account and emails you a sign-in link.</p>
-
-    <p class="switch">
-      <a href="#top">Go to top</a>
-    </p>
   </div>
 </template>
 
@@ -88,6 +84,4 @@ button:disabled { opacity: 0.6; cursor: not-allowed; }
 .error { color: #c62828; font-size: 0.85rem; min-height: 1.2em; margin: 0.5rem 0 0; }
 .sent { color: #2e7d32; font-size: 0.9rem; margin: 0.5rem 0 0; }
 .hint { color: #777; font-size: 0.85rem; text-align: center; margin: 0.8rem 0 0; }
-.switch { text-align: center; font-size: 0.9rem; margin: 1rem 0 0; }
-.switch a { color: #2e7d32; }
 </style>

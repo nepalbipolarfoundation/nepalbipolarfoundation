@@ -1,6 +1,5 @@
 {
   "port": 3030,
-  "mongodb": "mongodb://mongo:27017/nepal-bipolar-foundation",
   "authentication": {
     "entity": "user",
     "service": "users",

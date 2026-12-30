@@ -10,3 +10,7 @@
 .git
 *.log
 README.md
+
+# Secrets: the Turso address and token stay out of the image.
+.env
+.env.*

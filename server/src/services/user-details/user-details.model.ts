@@ -1,28 +1,22 @@
 // ============================================================
-// user-details.model.ts — The shape of a user-details document.
+// user-details.model.ts — The user_details table in Turso.
 //
-// One row per user. `userId` references the "_id" of a user in the
-// "users" collection; the unique index guarantees a user can only
-// have a single details row. `collection: 'user_details'` pins the
-// MongoDB collection name explicitly.
+// One row per user. userId is the _id of a user in the users
+// table; UNIQUE guarantees a user has a single details row.
 // ============================================================
 
-import mongoose, { Schema, type Model } from 'mongoose'
-import type { UserDetails } from './user-details.types.js'
+import type { Table } from '../../turso-service.js'
 
-export const createModel = (): Model<UserDetails> => {
-  const schema = new Schema<UserDetails>({
-    // Which user this row belongs to (reference to "users"._id).
-    userId: { type: Schema.Types.ObjectId, ref: 'users', required: true, unique: true },
-
-    // Age of the user in years (may be null/unknown)
-    age: { type: Number, default: null },
-
-    // City the user lives in (may be null/unknown)
-    city: { type: String, default: null, trim: true },
-
-    // createdAt / updatedAt are added automatically by mongoose
-  }, { timestamps: true, collection: 'user_details' })
-
-  return mongoose.model<UserDetails>('user_details', schema)
+export const userDetailsTable: Table = {
+  name: 'user_details',
+  sql: `CREATE TABLE IF NOT EXISTS user_details (
+    _id TEXT PRIMARY KEY,
+    userId TEXT NOT NULL UNIQUE,
+    age INTEGER,
+    city TEXT,
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL
+  )`,
+  fields: ['_id', 'userId', 'age', 'city', 'createdAt', 'updatedAt'],
+  defaults: { age: null, city: null },
 }

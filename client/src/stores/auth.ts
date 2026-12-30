@@ -1,15 +1,14 @@
 // ============================================================
 // stores/auth.ts — The Pinia store that owns the login state.
 //
-// Before Pinia, App.vue held the logged-in user in a ref and
-// passed it down (and received "updated"/"logout" events back up)
-// through Dashboard and Profile. Now the user lives here in ONE
-// place, and every component can read it directly:
+// The user lives here in ONE place, and every component can read it
+// directly:
 //
 //   const auth = useAuthStore()
 //   auth.user            → the logged-in user (or null)
 //   auth.isAuthenticated → true/false
-//   auth.login(...)      → logs in and fills `user`
+//   auth.requestSignInLink(email)        → emails a sign-in link to an existing account
+//   auth.completeSignIn(token)           → trades the emailed token for a session
 //   auth.logout()        → clears `user`
 //   auth.restore()       → tries to restore a saved session on load
 //
@@ -24,13 +23,19 @@ export const useAuthStore = defineStore('auth', {
   state: () => ({
     // The currently logged-in user, or null when logged out.
     user: null as User | null,
+    // Why the link in the email did not sign anybody in (shown on the login screen).
+    linkError: '',
   }),
 
   getters: {
     // true when someone is logged in (handy for v-if in templates).
     isAuthenticated: (state): boolean => state.user !== null,
-    // true when the current user has the 'admin' role.
-    isAdmin: (state): boolean => state.user?.roles.includes('admin') ?? false,
+    // true when the current user has an admin role ('SUPER_ADMIN', 'ADMIN'
+    // or the older 'admin').
+    isAdmin: (state): boolean =>
+      state.user?.roles.some((role) => role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'admin') ?? false,
+    // true only for a super admin — the only role that may approve members.
+    isSuperAdmin: (state): boolean => state.user?.roles.includes('SUPER_ADMIN') ?? false,
   },
 
   actions: {
@@ -45,10 +50,24 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
-    // Log in with email + password and store the returned user.
-    async login(email: string, password: string): Promise<void> {
-      const result = await feathers.authenticate({ strategy: 'local', email, password })
-      this.user = result.user as User
+    // Email a sign-in link. An address with no account is registered
+    // as a member account by the server first, then emailed the link.
+    async requestSignInLink(email: string): Promise<string> {
+      const result = await feathers.service('sign-in-links').create({ email })
+      return result.message
+    },
+
+    // Open the link from the email: the server checks the token, and the
+    // session is kept the same way a password login would keep it.
+    async completeSignIn(token: string): Promise<void> {
+      try {
+        const result = await feathers.service('sign-in-tokens').create({ token })
+        await feathers.authenticate({ strategy: 'jwt', accessToken: result.accessToken })
+        this.user = result.user
+        this.linkError = ''
+      } catch (e) {
+        this.linkError = e instanceof Error ? e.message : 'That link did not work. Ask for a new one.'
+      }
     },
 
     // Log out: remove the token and clear the stored user.

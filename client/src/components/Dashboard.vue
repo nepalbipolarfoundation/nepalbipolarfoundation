@@ -6,14 +6,16 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
-import UsersAdmin from './UsersAdmin.vue'
+import MembersAdmin from './MembersAdmin.vue'
 import Profile from './Profile.vue'
 
 // The store knows who is logged in.
 const auth = useAuthStore()
 
-// Which sidebar menu item is currently open.
-const activeMenu = ref<'users' | 'profile'>('users')
+// Which sidebar menu item is currently open. A super admin lands on
+// Members (their only job); everyone else lands on their Profile.
+// There is no Users menu.
+const activeMenu = ref<'members' | 'profile'>(auth.isSuperAdmin ? 'members' : 'profile')
 
 async function logout(): Promise<void> {
   await auth.logout()
@@ -25,11 +27,13 @@ async function logout(): Promise<void> {
     <aside class="sidebar">
       <h2>Dashboard</h2>
          
-        <button class="user"
-          :class="{ active: activeMenu === 'users' }"
-          @click="activeMenu = 'users'"
+        <button
+          v-if="auth.isSuperAdmin"
+          class="members"
+          :class="{ active: activeMenu === 'members' }"
+          @click="activeMenu = 'members'"
         >
-        {{ auth.isAdmin ? 'Users' : 'User' }}
+          Members
         </button>
         <button class="profile"
           :class="{ active: activeMenu === 'profile' }"
@@ -42,8 +46,8 @@ async function logout(): Promise<void> {
     </aside>
 
     <main class="content">
-      <UsersAdmin v-if="activeMenu === 'users'" />
-      <Profile v-else-if="activeMenu === 'profile'" />
+      <MembersAdmin v-if="auth.isSuperAdmin && activeMenu === 'members'" />
+      <Profile v-else />
     </main>
   </div>
 </template>
@@ -128,7 +132,7 @@ tbody tr:last-child td {
   font-size: 0.8rem;
   font-weight: 700;
 }
-.sidebar .user {
+.sidebar .members {
   padding: 0.6rem 0.8rem;
   border: none;
   border-radius: 8px;

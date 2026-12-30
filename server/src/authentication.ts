@@ -13,8 +13,8 @@ import { AuthenticationService, JWTStrategy, authenticate } from '@feathersjs/au
 import { LocalStrategy, hooks as localHooks } from '@feathersjs/authentication-local'
 import type { HookContext } from '@feathersjs/feathers'
 import type { Application } from './types.js'
+import { isAdmin, isSuperAdmin, SUPER_ADMIN } from './roles.js'
 
-// Deprecated in favor of schema resolvers but still functional with Mongoose models.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { hashPassword, protect } = localHooks as any
 
@@ -30,14 +30,18 @@ const optionalAuthenticate = async (context: HookContext): Promise<void> => {
   }
 }
 
-// Only admins may set or change roles. Non-admin requests silently
-// have the roles field stripped so it is never saved.
+// Only admins may set or change roles, and only a SUPER_ADMIN may
+// hand out SUPER_ADMIN. Non-admin requests silently have the roles
+// field stripped so it is never saved.
 const restrictRoles = (context: HookContext): void => {
-  const userRoles = (context.params.user as any)?.roles as string[] | undefined
-  if (!userRoles || !userRoles.includes('admin')) {
-    if (context.data && typeof context.data === 'object' && !Array.isArray(context.data)) {
-      delete (context.data as Record<string, unknown>).roles
-    }
+  const data = context.data as Record<string, unknown> | undefined
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return
+  if (!isAdmin(context.params.user)) {
+    delete data.roles
+    return
+  }
+  if (Array.isArray(data.roles) && !isSuperAdmin(context.params.user)) {
+    data.roles = data.roles.filter((role) => role !== SUPER_ADMIN)
   }
 }
 

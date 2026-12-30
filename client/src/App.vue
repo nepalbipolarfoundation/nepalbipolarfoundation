@@ -2,110 +2,152 @@
   App.vue — The root component. It is the "page switcher".
   It decides which screen to show based on login state:
 
-    not logged in → Login screen  (or Register screen)
-    logged in     → Dashboard (sidebar menu with Users + Profile)
+    not logged in → the home page (banner hero, about/event
+                    sections, member login)
+    logged in     → Dashboard (Members for a super admin, Profile)
 
   Who is logged in is stored in the Pinia auth store
   (stores/auth.ts), so App.vue simply reads `auth.user`:
 
-    - When it is null, the login/register screens are shown.
+    - When it is null, the home page is shown.
     - The moment it is filled in, the Dashboard appears.
 
   Because the store is reactive, no events are needed to move
   between these screens — they react to the store automatically.
   ============================================================ -->
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useAuthStore } from "./stores/auth";
+import { SERVER_URL } from "./feathers";
 import Login from "./components/Login.vue";
-import Register from "./components/Register.vue";
 import Dashboard from "./components/Dashboard.vue";
 
 // One source of truth for the whole auth state.
 const auth = useAuthStore();
 
-// true = show the registration form instead of the login form.
-// (Purely local UI state, so it stays a ref here.)
-const showRegister = ref(false);
+// ---- Members joined so far (home page banner) ----
+// Public approved-members count; hidden if it cannot be loaded.
+const memberCount = ref<number | null>(null);
+const todayLabel = new Date().toLocaleDateString("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const memberCountLabel = computed(() =>
+  memberCount.value === null
+    ? ""
+    : `${memberCount.value} ${memberCount.value === 1 ? "member has" : "members have"} joined so far (as of ${todayLabel})`,
+);
 
-// ---- On app start: try to restore a saved session ----
-// The store validates any saved JWT and fills `auth.user` (or not).
-onMounted(() => auth.restore());
+async function loadMemberCount(): Promise<void> {
+  try {
+    const res = await fetch(`${SERVER_URL}/members/count`);
+    if (!res.ok) return;
+    const data = (await res.json()) as { count?: unknown };
+    if (typeof data.count === "number") memberCount.value = data.count;
+  } catch {
+    // No count shown — the home page works without it.
+  }
+}
+
+// ---- On app start ----
+// A link from the email carries ?signin=<token>: trade it for a session,
+// then take the token out of the address bar. Otherwise restore a saved
+// session: the store validates any saved JWT and fills `auth.user` (or not).
+onMounted(async () => {
+  const token = new URLSearchParams(window.location.search).get("signin");
+  if (token) {
+    window.history.replaceState(null, "", window.location.pathname);
+    await auth.completeSignIn(token);
+  }
+  await auth.restore();
+  await loadMemberCount();
+});
 </script>
 
 <template>
   <div id="top">
-    <!-- Auth screens: centred, with the brand header -->
+    <!-- Not logged in: the home page -->
     <div v-if="!auth.isAuthenticated" class="page">
-      <header>
-        <div class="contact-actions">
-          <p>Supporting people living with bipolar disorder in Nepal.</p>
-          <p>Email: nepal.bipolar.foundation@gmail.com</p>
-          <p style="color: blue">
-            <a href="#login" style="color: blue">Login</a>/<a
-              href="#login"
-              style="color: blue"
-              >Create an account</a
-            >
-          </p>
+      <!-- The banner at its natural ratio, so the whole image shows -->
+      <header class="hero" aria-label="Nepal Bipolar Foundation banner"></header>
+
+      <main class="container">
+        <div class="welcome">
+          <div class="welcome-text">
+            <h1>Supporting people living with bipolar disorder in Nepal.</h1>
+            <p class="welcome-email">
+              Email:
+              <a href="mailto:nepal.bipolar.foundation@gmail.com">nepal.bipolar.foundation@gmail.com</a>
+            </p>
+            <span class="member-count" v-if="memberCountLabel">
+              <span class="count-dot" aria-hidden="true"></span>{{ memberCountLabel }}
+            </span>
+          </div>
+          <div class="login-float">
+            <Login />
+          </div>
         </div>
-      </header>
-      <div class="card">
-        <p>
-          <span><b>Bipolar disorder</b></span
-          >, also known as manic depression, is a mental
-          <span><b>disorder</b></span> that causes periods of depression and
-          periods of elevated mood. The elevated mood is significant and is
-          known as mania or hypomania, depending on its severity, or whether
-          symptoms of psychosis are present.
-        </p>
-        <p style="text-align: center">
-          <strong>World Bipolar Day Event (March 30)</strong>
-        </p>
+        <section class="card intro">
+          <p>
+            <strong class="hl-red">Bipolar disorder</strong>, also known as manic depression, is a mental
+            <strong class="hl-green">disorder</strong> that causes periods of depression and periods of elevated
+            mood. The elevated mood is significant and is known as mania or hypomania, depending on its
+            severity, or whether symptoms of psychosis are present.
+          </p>
+        </section>
 
-        <p>
-          <strong>Event Overview</strong><br />
-          An annual community wellness drive held every March 30 to raise
-          awareness, offer early diagnosis, and support individuals with bipolar
-          disorder, OCD, and other mental health conditions.
-        </p>
+        <section class="card event">
+          <div class="event-head">
+            <span class="event-date">March 30</span>
+            <h2>World Bipolar Day Event</h2>
+          </div>
+          <p class="event-overview">
+            <strong>Event Overview</strong><br />
+            An annual community wellness drive held every March 30 to raise awareness, offer early diagnosis,
+            and support individuals with bipolar disorder, OCD, and other mental health conditions.
+          </p>
+          <div class="two-col">
+            <div>
+              <h3>Key Activities</h3>
+              <ul class="check-list">
+                <li>
+                  <strong>Free Diagnostic Screening:</strong> Professional mental health consultations and
+                  check-ups for individuals seeking diagnosis or evaluation.
+                </li>
+                <li>
+                  <strong>Free Medicine Distribution:</strong> A complimentary 1-month supply of prescribed
+                  psychiatric medication for qualified participants.
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3>Event Goals</h3>
+              <ul class="check-list">
+                <li>
+                  <strong>Break Stigma:</strong> Promote open discussion around mental health conditions.
+                </li>
+                <li>
+                  <strong>Increase Access:</strong> Provide free medical care and immediate relief to
+                  underserved individuals.
+                </li>
+                <li>
+                  <strong>Ensure Continuity:</strong> Connect patients with long-term care resources after the
+                  initial event.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
 
-        <p><strong>Key Activities</strong></p>
-        <ul>
-          <li>
-            <strong>Free Diagnostic Screening:</strong> Professional mental
-            health consultations and check-ups for individuals seeking diagnosis
-            or evaluation.
-          </li>
-          <li>
-            <strong>Free Medicine Distribution:</strong> A complimentary 1-month
-            supply of prescribed psychiatric medication for qualified
-            participants.
-          </li>
-        </ul>
-
-        <p><strong>Event Goals</strong></p>
-        <ul>
-          <li>
-            <strong>Break Stigma:</strong> Promote open discussion around mental
-            health conditions.
-          </li>
-          <li>
-            <strong>Increase Access:</strong> Provide free medical care and
-            immediate relief to underserved individuals.
-          </li>
-          <li>
-            <strong>Ensure Continuity:</strong> Connect patients with long-term
-            care resources after the initial event.
-          </li>
-        </ul>
-      </div>
-      <div id="login">
-        <Login v-if="!showRegister" @go-register="showRegister = true" />
-        <Register v-else @go-login="showRegister = false" />
-      </div>
+        <footer class="site-footer">
+          <p><strong>Nepal Bipolar Foundation</strong> · Awareness. Support. Hope.</p>
+          <p><a href="mailto:nepal.bipolar.foundation@gmail.com">nepal.bipolar.foundation@gmail.com</a></p>
+        </footer>
+      </main>
     </div>
-    <!-- Logged in: the admin dashboard with the Users menu -->
+
+    <!-- Logged in: the dashboard -->
     <Dashboard v-else />
   </div>
 </template>
@@ -115,96 +157,201 @@ onMounted(() => auth.restore());
 * {
   box-sizing: border-box;
 }
+html {
+  scroll-behavior: smooth;
+}
 body {
   font-family:
     system-ui,
     -apple-system,
+    "Segoe UI",
     sans-serif;
   margin: 0;
-  background: #f6f8f7;
-  color: #2b2b2b;
+  background: #f4f7f5;
+  color: #26332a;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
 }
 </style>
 
 <style scoped>
-/* 1. Remove default browser margins on body */
-body {
-  margin: 0;
-  padding: 0;
-}
-
-/* 2. Ensure parent containers don't restrict width */
 .page {
   width: 100%;
-  box-sizing: border-box;
 }
 
-header {
+/* ---------- Hero: the banner at its natural ratio (3768×1126),
+   so the whole image is seen — nothing cropped ---------- */
+.hero {
   width: 100%;
-  aspect-ratio: 16 / 5;
-
-  /* Dark overlay for contrast over background image */
-  background-image:
-    linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.45)),
-    url("/images/banner.png");
-
+  aspect-ratio: 3768 / 1126;
+  background-image: url("/images/banner.png");
   background-size: cover;
-  background-position: center center;
+  background-position: center;
   background-repeat: no-repeat;
+}
 
+/* ---------- Welcome: tagline beside the login card,
+   directly under the banner ---------- */
+.welcome {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 2rem;
+  align-items: start;
+  padding-top: 1.8rem;
+}
+.welcome-text h1 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.3;
+  color: #173d24;
+}
+.welcome-email {
+  margin: 0 0 0.9rem;
+  font-size: 0.98rem;
+  color: #4a5a4f;
+  overflow-wrap: anywhere;
+}
+.welcome-email a {
+  color: #14509c;
+  text-decoration: none;
+  font-weight: 600;
+}
+.welcome-email a:hover {
+  text-decoration: underline;
+}
+/* No overlap: the banner image stays completely uncovered */
+.login-float {
+  width: 100%;
+}
+.member-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: #e8f3ec;
+  color: #1d7a3a;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.count-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2e9e57;
+  flex-shrink: 0;
+}
+
+/* ---------- Content ---------- */
+.container {
+  width: min(1120px, calc(100% - 2rem));
+  margin: 0 auto;
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-
-  /* Push text to the right half of the header */
-  padding-left: 52%;
-  box-sizing: border-box;
-}
-
-/* Container text adjustment to move it up and fine-tune placement */
-header h1,
-header p {
-  /* Shifts elements up (-20px). Tweak -20px to move higher/lower */
-  transform: translateY(-20px);
-  text-align: left;
-}
-
-header h1 {
-  font-size: 2.2rem;
-  font-weight: 700;
-  margin: 0 0 0.4rem 0;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
-}
-
-header p {
-  color: #f0f0f0;
-  font-size: 1.05rem;
-  margin: 0;
-}
-header h1 .text-red {
-  color: #dc2626; /* Nepal Red */
-}
-
-header h1 .text-green {
-  color: #16a34a; /* Bipolar Green */
-}
-
-header h1 .text-blue {
-  color: #2563eb; /* Foundation Blue */
+  gap: 1.5rem;
+  padding-bottom: 2rem;
 }
 .card {
   background: #fff;
-  border-radius: 12px;
-  padding: 1.5rem;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e3ece5;
+  border-radius: 18px;
+  padding: 1.8rem 2rem;
+  box-shadow: 0 8px 24px rgba(23, 61, 36, 0.06);
 }
-@media screen and (max-width: 768px) {
-  /* CSS rules apply only when screen width is 768px or less prabhat */
-  header p {
-    color: #f0f0f0;
-    margin-right: 2px;
-    font-size: 0.5rem;
-  }
+.intro p {
+  margin: 0;
+  font-size: 1.06rem;
+}
+.hl-red { color: #b30d28; }
+.hl-green { color: #1d7a3a; }
+
+.event-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+}
+.event-date {
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  background: #14509c;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.event-head h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #173d24;
+}
+.event-overview {
+  margin: 0 0 1.4rem;
+  color: #3c4c41;
+}
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem 2.5rem;
+}
+.two-col h3 {
+  margin: 0 0 0.7rem;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #1d7a3a;
+}
+.check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  color: #3c4c41;
+}
+.check-list li {
+  position: relative;
+  padding-left: 1.9rem;
+}
+.check-list li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  top: 0.1rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: #e8f3ec;
+  color: #1d7a3a;
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- Footer ---------- */
+.site-footer {
+  text-align: center;
+  color: #6b7a70;
+  font-size: 0.9rem;
+  padding: 0.5rem 0 1rem;
+}
+.site-footer p { margin: 0.2rem 0; }
+.site-footer a { color: #14509c; text-decoration: none; }
+.site-footer a:hover { text-decoration: underline; }
+
+/* ---------- Small screens ---------- */
+@media (max-width: 820px) {
+  /* The banner stays at its natural ratio at every width */
+  .welcome { grid-template-columns: 1fr; padding-top: 1.4rem; }
+  .login-float { margin-top: 0; max-width: 520px; width: 100%; }
+  .card { padding: 1.4rem 1.3rem; }
+  .two-col { grid-template-columns: 1fr; }
+  .event-head h2 { font-size: 1.3rem; }
 }
 </style>

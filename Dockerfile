@@ -3,7 +3,7 @@
 #
 # This project is full-stack:
 #   - client/  Vue 3 + Vite (the browser frontend)
-#   - server/  Feathers 5 + Express + MongoDB (the API)
+#   - server/  Feathers 5 + Express + Turso (the API)
 #
 # A "multi-stage" build means earlier stages do work (like
 # compiling the client) and only their finished output is copied
@@ -14,7 +14,7 @@
 #   Stage 3: put it all together — the server process also serves
 #            the built client (see server/src/app.ts).
 #
-# Run with the supplied docker-compose.yml so MongoDB is included:
+# Run with the supplied docker-compose.yml (db_url and db_token come from .env):
 #   docker compose up --build
 # ============================================================
 

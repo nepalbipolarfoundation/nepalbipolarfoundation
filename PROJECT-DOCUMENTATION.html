@@ -181,11 +181,11 @@
 
 <header class="hero">
   <h1>Nepal Bipolar Foundation — Project Documentation</h1>
-  <p>Full-stack web app: Vue 3 frontend + Feathers 5 API + MongoDB. Every file explained in detail.</p>
+  <p>Full-stack web app: Vue 3 frontend + Feathers 5 API + Turso (libSQL). Every file explained in detail.</p>
   <div class="badges">
     <span class="badge">Vue 3 + Vite + TypeScript</span>
     <span class="badge">Feathers 5 + Express</span>
-    <span class="badge">MongoDB + Mongoose</span>
+    <span class="badge">Turso (libSQL)</span>
     <span class="badge">Pinia</span>
     <span class="badge">Docker</span>
     <span class="badge">JWT auth</span>
@@ -219,6 +219,9 @@
     <a href="#server-src-upload"><span class="toc-prefix">server/src/</span>upload.ts</a>
     <a href="#server-users"><span class="toc-prefix">server/src/services/users/</span></a>
     <a href="#server-details"><span class="toc-prefix">server/src/services/user-details/</span></a>
+    <a href="#server-turso"><span class="toc-prefix">server/src/</span>turso.ts &amp; turso-service.ts</a>
+    <a href="#server-members"><span class="toc-prefix">server/src/services/members/</span></a>
+    <a href="#server-sign-in"><span class="toc-prefix">server/src/services/sign-in/</span></a>
 
     <a class="section" href="#client">Client (Frontend)</a>
     <a href="#client-package"><span class="toc-prefix">client/</span>package.json</a>
@@ -230,9 +233,7 @@
     <a href="#client-src-app"><span class="toc-prefix">client/src/</span>App.vue</a>
     <a href="#client-store"><span class="toc-prefix">client/src/stores/</span>auth.ts</a>
     <a href="#client-login"><span class="toc-prefix">client/src/components/</span>Login.vue</a>
-    <a href="#client-register"><span class="toc-prefix">client/src/components/</span>Register.vue</a>
     <a href="#client-dashboard"><span class="toc-prefix">client/src/components/</span>Dashboard.vue</a>
-    <a href="#client-users"><span class="toc-prefix">client/src/components/</span>UsersAdmin.vue</a>
     <a href="#client-profile"><span class="toc-prefix">client/src/components/</span>Profile.vue</a>
     <a href="#client-env"><span class="toc-prefix">client/src/</span>vite-env.d.ts</a>
 
@@ -251,18 +252,18 @@
       </p>
       <div class="grid">
         <div class="stat-card"><div class="num">37</div><div class="lbl">source &amp; config files documented</div></div>
-        <div class="stat-card"><div class="num">2</div><div class="lbl">MongoDB collections</div></div>
+        <div class="stat-card"><div class="num">3</div><div class="lbl">Turso tables</div></div>
         <div class="stat-card"><div class="num">1</div><div class="lbl">command to run everything</div></div>
         <div class="stat-card"><div class="num">2</div><div class="lbl">deploy modes (local &amp; Docker)</div></div>
       </div>
       <ul>
-        <li><strong>Backend</strong> — <code>server/</code>: Feathers 5 + Express + Mongoose API. Handles login (JWT), user registration, profile updates, image uploads, and serves the built frontend in production.</li>
-        <li><strong>Frontend</strong> — <code>client/</code>: Vue 3 + Vite + Pinia single-page app. Login/register screens plus a dashboard with a Users table (full CRUD) and a Profile page.</li>
+        <li><strong>Backend</strong> — <code>server/</code>: Feathers 5 + Express API on Turso. Handles login (JWT), user registration, profile updates, image uploads, and serves the built frontend in production.</li>
+        <li><strong>Frontend</strong> — <code>client/</code>: Vue 3 + Vite + Pinia single-page app. An email sign-in screen plus a dashboard with a Users table (full CRUD) and a Profile page.</li>
         <li><strong>Orchestration</strong> — Root-level <code>dev.mjs</code>, <code>docker-compose.yml</code>, <code>Dockerfile</code>, and <code>package.json</code> glue the two halves together.</li>
       </ul>
       <h3>Key design decision</h3>
       <p>
-        User records are split across <strong>two collections</strong>: <code>users</code> holds
+        User records are split across <strong>two tables</strong>: <code>users</code> holds
         identity + login data (name, email, hashed password, avatar), while
         <code>user_details</code> holds optional profile info (age, city). Feathers
         <em>hooks</em> keep the two in sync so the API looks unchanged to the client — a nice
@@ -281,7 +282,7 @@
                                              ▼
                       ┌────────────────────────────────────────────┐
                       │            Server (port 3030)              │
-                      │  Feathers 5  +  Express  +  Mongoose       │
+                      │  Feathers 5  +  Express  +  Turso (libSQL) │
                       │  ┌──────────┐  ┌──────────┐  ┌─────────┐   │
                       │  │ /users   │  │/user-    │  │/upload  │   │
                       │  │ service  │  │details   │  │(multer) │   │
@@ -291,9 +292,9 @@
                       │         /authentication (JWT + local)       │
                       └────────────────────┬────────────────────────┘
                                            │
-                                           ▼  Mongoose ODM
+                                           ▼  libSQL client
                       ┌────────────────────────────────────────────┐
-                      │              MongoDB                        │
+                      │              Turso (SQLite)                 │
                       │  • users         (name, email, hash, avatar)│
                       │  • user_details  (userId → age, city)       │
                       └────────────────────────────────────────────┘</code></pre>
@@ -301,7 +302,7 @@
         <strong>Request flow example — login:</strong><br />
         1. Login.vue submits email + password.<br />
         2. The Pinia auth store calls <code>feathers.authenticate()</code> → <code>POST /authentication</code>.<br />
-        3. Server verifies against the users collection via the <em>local</em> strategy and returns a JWT.<br />
+        3. Server verifies against the users table via the <em>local</em> strategy and returns a JWT.<br />
         4. The JWT is stored in <code>localStorage</code>; <code>auth.user</code> is filled → App.vue swaps to the Dashboard.<br />
         5. Every later request (e.g. <code>GET /users</code>) sends the JWT, verified by the <em>jwt</em> strategy.
       </div>
@@ -312,7 +313,7 @@
       <h2>How it runs</h2>
       <h3>Option A — Local development (no Docker)</h3>
       <ol>
-        <li>Install MongoDB locally (running on <code>127.0.0.1:27017</code>).</li>
+        <li>Create a Turso database, and put its <code>db_url</code> and <code>db_token</code> in the root <code>.env</code> file. The tables are created on first start.</li>
         <li><code>npm install</code> in <code>server/</code> and <code>client/</code>.</li>
         <li>From the repo root: <code>npm run dev</code> → runs <code>dev.mjs</code>, which starts both processes.</li>
       </ol>
@@ -321,10 +322,10 @@
         <tr><td>API server (tsx watch)</td><td>http://localhost:3030</td><td>npm run dev (in server/)</td></tr>
         <tr><td>Vite dev server</td><td>http://localhost:5173</td><td>npm run dev (in client/)</td></tr>
       </table>
-      <h3>Option B — Docker (one command, includes MongoDB)</h3>
+      <h3>Option B — Docker (one command, data in Turso)</h3>
       <pre><code>docker compose up --build</code></pre>
       <p>
-        Creates two containers: <code>mongo</code> (database) and <code>app</code> (full-stack
+        Creates one container, <code>app</code> (full-stack
         image on port 3030). The built Vue app is served by the API itself, so the whole
         site lives at http://localhost:3030.
       </p>
@@ -334,24 +335,42 @@
 
     <!-- ===================== DATA MODEL ===================== -->
     <section id="data-model">
-      <h2>Data model (MongoDB)</h2>
+      <h2>Data model (Turso)</h2>
       <table>
-        <tr><th>Collection</th><th>Field</th><th>Type</th><th>Notes</th></tr>
-        <tr><td rowspan="5"><strong>users</strong></td><td>_id</td><td>ObjectId</td><td>auto</td></tr>
+        <tr><th>Table</th><th>Field</th><th>Type</th><th>Notes</th></tr>
+        <tr><td rowspan="5"><strong>users</strong></td><td>_id</td><td>TEXT</td><td>random id, set by the server</td></tr>
         <tr><td>name</td><td>String</td><td>required</td></tr>
         <tr><td>email</td><td>String</td><td>required, <strong>unique</strong>, lowercase/trimmed — used to log in</td></tr>
         <tr><td>password</td><td>String</td><td>required, stored as a <strong>bcrypt hash</strong>; never returned to clients</td></tr>
         <tr><td>avatar</td><td>String|null</td><td>public URL of the profile image</td></tr>
-        <tr><td rowspan="3"><strong>user_details</strong></td><td>_id</td><td>ObjectId</td><td>auto</td></tr>
-        <tr><td>userId</td><td>ObjectId → users</td><td>required, <strong>unique</strong> (one row per user)</td></tr>
+        <tr><td rowspan="3"><strong>user_details</strong></td><td>_id</td><td>TEXT</td><td>random id, set by the server</td></tr>
+        <tr><td>userId</td><td>TEXT → users</td><td>required, <strong>unique</strong> (one row per user)</td></tr>
         <tr><td>age / city</td><td>Number / String</td><td>nullable, trimmed</td></tr>
       </table>
       <div class="note">
         <strong>Why split?</strong> Authentication data and profile data rarely change together.
-        Keeping <code>age</code>/<code>city</code> in a second collection lets each evolve independently.
+        Keeping <code>age</code>/<code>city</code> in a second table lets each evolve independently.
         The <code>/users</code> hooks (users.service.ts) transparently attach/detach these fields.
       </div>
-      <p>Both schemas use <code>timestamps: true</code>, so mongoose maintains <code>createdAt</code> and <code>updatedAt</code> automatically.</p>
+      <p>Every table carries <code>createdAt</code> and <code>updatedAt</code> (ISO-8601 text), set by the server on each write.</p>
+      <h3>members (club sign-up)</h3>
+      <p>Club members who sign up through <code>POST /members</code>. Separate from <code>users</code>: a member is not a login account.</p>
+      <table>
+        <tr><th>Field</th><th>Type</th><th>Notes</th></tr>
+        <tr><td>id</td><td>TEXT</td><td>primary key, random id</td></tr>
+        <tr><td>full_name</td><td>TEXT</td><td>required, up to 120 characters</td></tr>
+        <tr><td>date_of_birth</td><td>TEXT</td><td>required, YYYY-MM-DD, not in the future</td></tr>
+        <tr><td>gender</td><td>TEXT|null</td><td>optional</td></tr>
+        <tr><td>phone</td><td>TEXT</td><td>required, Nepal or international format</td></tr>
+        <tr><td>email</td><td>TEXT|null</td><td>optional, checked for shape</td></tr>
+        <tr><td>address / district</td><td>TEXT|null</td><td>optional</td></tr>
+        <tr><td>membership_type</td><td>TEXT</td><td>defaults to <code>general</code></td></tr>
+        <tr><td>emergency_name / emergency_phone</td><td>TEXT|null</td><td>optional emergency contact</td></tr>
+        <tr><td>joined_at</td><td>TEXT</td><td>set by the server</td></tr>
+        <tr><td>consent_at</td><td>TEXT</td><td>set by the server; sign-up needs consent to the data policy</td></tr>
+        <tr><td>status</td><td>TEXT</td><td><code>pending</code>, <code>approved</code> or <code>rejected</code>; every application starts <code>pending</code></td></tr>
+        <tr><td>reviewed_at / reviewed_by / review_note</td><td>TEXT|null</td><td>the super admin's decision, set by <code>PATCH /members/:id</code></td></tr>
+      </table>
     </section>
 
     <!-- ===================== ENDPOINTS ===================== -->
@@ -368,6 +387,12 @@
         <tr><td><span class="method method-post">POST</span></td><td><code>/upload</code></td><td>—</td><td>Upload profile image (multipart, field <code>image</code>) → returns <code>{ url }</code></td></tr>
         <tr><td><span class="method method-get">GET</span></td><td><code>/public/uploads/*</code></td><td>—</td><td>Static files: the uploaded images</td></tr>
         <tr><td><span class="method method-get">GET</span></td><td><code>/user-details*</code></td><td>JWT</td><td>Exposed REST but only used internally by hooks</td></tr>
+        <tr><td><span class="method method-post">POST</span></td><td><code>/sign-in-links</code></td><td>—</td><td>Email a sign-in link. An address with no account is registered as a member account first, then emailed the same link</td></tr>
+        <tr><td><span class="method method-post">POST</span></td><td><code>/sign-in-tokens</code></td><td>—</td><td>Trade the token from the link for a JWT and the user. A link works once and expires after 15 minutes</td></tr>
+        <tr><td><span class="method method-post">POST</span></td><td><code>/members</code></td><td>—</td><td>Club sign-up (name, date of birth, phone, consent required)</td></tr>
+        <tr><td><span class="method method-get">GET</span></td><td><code>/members/count</code></td><td>—</td><td>Approved members joined so far: <code>{ count, asOf }</code>. Shown in the home page banner</td></tr>
+        <tr><td><span class="method method-get">GET</span></td><td><code>/members</code></td><td>JWT</td><td>A super admin lists all applications, newest first (<code>?status=…</code> filters); a member gets only their own record</td></tr>
+        <tr><td><span class="method method-patch">PATCH</span></td><td><code>/members/:id</code></td><td>JWT</td><td>Super admin: the one decision on a pending application — approve ({ status: 'approved', reviewNote? }) or reject with feedback ({ status: 'rejected', reviewNote } — required). Member: edit their own details; saving an approved/rejected profile resubmits it as pending. There is no delete</td></tr>
       </table>
     </section>
 
@@ -399,10 +424,10 @@
 
     <section id="docker-compose">
       <h2><span class="file-path">./docker-compose.yml</span> <span class="badge-info">one-command Docker stack</span></h2>
-      <p>Declares the two containers that make up the production stack:</p>
+      <p>Declares the container that makes up the production stack:</p>
       <ul>
-        <li><strong>mongo</strong> — official <code>mongo:7</code> image. Its data is persisted in a named volume <code>mongo-data</code> mapped to <code>/data/db</code>, so it survives <code>docker compose down</code>.</li>
-        <li><strong>app</strong> — built from the Dockerfile. It <code>depends_on</code> mongo and receives the <code>MONGODB_URI=mongodb://mongo:27017/nepal-bipolar-foundation</code> env var. The <code>mongo</code> hostname is resolved by Docker's internal DNS to the database container. Port 3030 is exposed to the host.</li>
+        <li><strong>app</strong> — built from the Dockerfile. It reads <code>db_url</code> and <code>db_token</code> from the root <code>.env</code> file and passes them into the container. The database is Turso, so there is no database container and no volume to keep.</li>
+        <li>Port 3030 is exposed to the host.</li>
       </ul>
       <div class="tip">Both containers use <code>restart: unless-stopped</code>, so they come back after crashes or machine reboots.</div>
     </section>
@@ -425,13 +450,14 @@
         <li><code>**/node_modules</code> — reinstalled fresh inside the (Linux) container; Windows copies would be broken and useless.</li>
         <li><code>**/dist</code> — regenerated during the Docker build.</li>
         <li><code>.git</code>, <code>*.log</code>, <code>README.md</code> — not needed in the image.</li>
+        <li><code>.env</code> — holds the Turso address and token; never baked into the image.</li>
       </ul>
     </section>
 
     <!-- ===================== SERVER ===================== -->
     <section id="server">
       <h2>Server — the API (<code>server/</code>)</h2>
-      <p>Feathers 5 + Express + Mongoose. TypeScript run directly with <code>tsx</code> (no compile step).</p>
+      <p>Feathers 5 + Express + Turso. TypeScript run directly with <code>tsx</code> (no compile step).</p>
     </section>
 
     <section id="server-package">
@@ -447,8 +473,7 @@
         <tr><td>@feathersjs/express</td><td>Express transport: services over REST, body parsers, static files, error handlers</td></tr>
         <tr><td>@feathersjs/configuration</td><td>Loads config/default.json into <code>app.get(...)</code></td></tr>
         <tr><td>@feathersjs/authentication, -local</td><td>JWT + email/password login, password hashing, protect hook</td></tr>
-        <tr><td>feathers-mongoose</td><td>Adapts a Mongoose model into a Feathers service</td></tr>
-        <tr><td>mongoose</td><td>MongoDB ODM — schemas, queries, indexes</td></tr>
+        <tr><td>@libsql/client</td><td>Turso (libSQL) client: runs SQL against the database</td></tr>
         <tr><td>multer</td><td>Multipart file uploads (profile images)</td></tr>
         <tr><td>cors</td><td>Allows the Vite dev origin (5173) to call the API (3030)</td></tr>
       </table>
@@ -466,10 +491,10 @@
 
     <section id="server-config">
       <h2><span class="file-path">server/config/default.json</span> <span class="badge-info">runtime configuration</span></h2>
-      <p>Read by the <code>configuration()</code> plugin and accessed via <code>app.get('port')</code>, <code>app.get('mongodb')</code>, etc.</p>
+      <p>Read by the <code>configuration()</code> plugin and accessed via <code>app.get('port')</code>, etc.</p>
       <ul>
         <li><code>port: 3030</code> — API port.</li>
-        <li><code>mongodb</code> — local connection string; overridden by the <code>MONGODB_URI</code> env var (Docker).</li>
+        <li><code>db_url</code> and <code>db_token</code> are not here: they come from the root <code>.env</code> file (Turso).</li>
         <li><code>authentication</code> — JWT settings: 1-day expiry, HS256, audience <code>https://nepalbipolarfoundation.org</code>, and the <code>local</code> strategy using <code>email</code>/<code>password</code> fields.</li>
       </ul>
       <div class="note"><strong>⚠️ Security:</strong> <code>secret</code> is <code>"CHANGE-ME-to-a-long-random-string"</code>. In production this must be replaced with a long random string.</div>
@@ -481,7 +506,7 @@
       <ol>
         <li>Imports the configured Feathers app from <code>app.ts</code>.</li>
         <li>Reads the port from config.</li>
-        <li>Connects to MongoDB (<code>process.env.MONGODB_URI || app.get('mongodb')</code>). If MongoDB is down, it prints a clear error and calls <code>process.exit(1)</code>.</li>
+        <li>Creates the users, user_details and members tables in Turso if they are not there yet. If Turso cannot be reached, it prints a clear error and calls <code>process.exit(1)</code>.</li>
         <li>Calls <code>app.listen(port)</code> and logs readiness.</li>
       </ol>
       <p>Everything is wrapped in an <code>async start()</code> so the sequence reads top-to-bottom.</p>
@@ -528,7 +553,7 @@
       <h2><span class="file-path">server/src/types.ts</span> <span class="badge-info">shared server types</span></h2>
       <ul>
         <li><code>Configuration</code> — the shape of config/default.json, so <code>app.get('port')</code> is typed as <code>number</code>.</li>
-        <li><code>ServiceTypes</code> — the registry of services (<code>users</code>, <code>user-details</code>, <code>authentication</code>). <code>users</code>/<code>user-details</code> are typed <code>any</code> because feathers-mongoose doesn't ship types yet.</li>
+        <li><code>ServiceTypes</code> — the registry of services (<code>users</code>, <code>user-details</code>, <code>authentication</code>). <code>users</code>/<code>user-details</code> are typed <code>any</code> because they are plain services over Turso tables.</li>
         <li><code>Application</code> — <code>ExpressFeathers&lt;ServiceTypes, Configuration&gt;</code>, the fully typed app used across the codebase.</li>
       </ul>
     </section>
@@ -552,30 +577,63 @@
       <p>The <code>User</code> TypeScript interface. Note it <em>includes</em> <code>age</code> and <code>city</code> even though they aren't stored on the document — hooks re-attach them so the API shape is stable.</p>
 
       <h3>users.model.ts</h3>
-      <p>The Mongoose schema: <code>name</code> (required), <code>email</code> (required, unique index, lowercase+trimmed — the login username), <code>password</code> (required, stored hashed), <code>avatar</code> (nullable string). Timestamps enabled. Collection name: <code>users</code>.</p>
+      <p>The users table: <code>name</code> (required), <code>email</code> (required, UNIQUE, lowercase+trimmed — the login username), <code>password</code> (required, stored hashed), <code>avatar</code> (nullable text), <code>roles</code> (JSON text, defaults to none). Table name: <code>users</code>.</p>
 
       <h3>users.service.ts</h3>
-      <p>Makes <code>users</code> a Feathers service (auto REST endpoints) and implements the <strong>two-collection sync</strong>:</p>
+      <p>Makes <code>users</code> a Feathers service (auto REST endpoints) and implements the <strong>two-table sync</strong>:</p>
       <ul>
         <li><strong>extractDetails</strong> (before create/patch) — if <code>age</code> or <code>city</code> was sent, pull it out of the user data and stash it on <code>context.params._userDetails</code>.</li>
         <li><strong>saveDetails</strong> (after create/patch) — writes/updates the row in <code>user_details</code> (creates it on first registration).</li>
         <li><strong>attachDetails</strong> (after find/get/patch) — reads the details row back and adds <code>age</code>/<code>city</code> to every returned user, so responses look unchanged.</li>
         <li><strong>removeDetails</strong> (after remove) — deletes the details row so no orphans remain.</li>
       </ul>
-      <p>There's also a small runtime type-cast for feathers-mongoose (a CommonJS package whose shipped types describe the default differently than reality).</p>
+      <p><code>users</code> is mounted with <code>tursoService</code> (<code>server/src/turso-service.ts</code>), a small Feathers service that answers <code>find</code>, <code>get</code>, <code>create</code>, <code>patch</code> and <code>remove</code> over one Turso table. It sets each record's <code>_id</code>, <code>createdAt</code> and <code>updatedAt</code> itself, and refuses a duplicate email with a 409.</p>
     </section>
 
     <section id="server-details">
       <h2><span class="file-path">server/src/services/user-details/</span> <span class="badge-info">the /user-details service</span></h2>
 
       <h3>user-details.types.ts</h3>
-      <p>The <code>UserDetails</code> interface: <code>userId</code> (an ObjectId back to users), nullable <code>age</code> and <code>city</code>, plus timestamps.</p>
+      <p>The <code>UserDetails</code> interface: <code>userId</code> (the _id of a user), nullable <code>age</code> and <code>city</code>, plus timestamps.</p>
 
       <h3>user-details.model.ts</h3>
-      <p>Schema with a <strong>unique</strong> <code>userId</code> index (one details row per user), explicit collection name <code>user_details</code>, timestamps on.</p>
+      <p>Table <code>user_details</code> with a <strong>UNIQUE</strong> <code>userId</code> column (one details row per user), plus <code>createdAt</code> and <code>updatedAt</code>.</p>
 
       <h3>user-details.service.ts</h3>
-      <p>Exposes the collection as a Feathers service and locks every method down with <code>authenticate('jwt')</code>. The client never calls it directly — the <code>/users</code> hooks are its only real consumer. (Internal hook calls have no <code>provider</code>, so they bypass the auth hook.)</p>
+      <p>Exposes the table as a Feathers service and locks every method down with <code>authenticate('jwt')</code>. The client never calls it directly — the <code>/users</code> hooks are its only real consumer. (Internal hook calls have no <code>provider</code>, so they bypass the auth hook.)</p>
+    </section>
+
+    <section id="server-turso">
+      <h2><span class="file-path">server/src/turso.ts, turso-service.ts</span> <span class="badge-info">the database</span></h2>
+      <ul>
+        <li><strong>turso.ts</strong> reads <code>db_url</code> and <code>db_token</code> from the root <code>.env</code> file (a variable already set in the environment wins) and opens one libSQL client for the whole server.</li>
+        <li><strong>turso-service.ts</strong> provides <code>createTable</code>, which runs a table's <code>CREATE TABLE IF NOT EXISTS</code> at startup, and <code>tursoService</code>, a Feathers service over one table. It supports <code>find</code> (equality filters, <code>$limit</code>, <code>$skip</code>), <code>get</code>, <code>create</code>, <code>patch</code> and <code>remove</code>. Fields marked as JSON are stored as text and read back as arrays.</li>
+      </ul>
+    </section>
+
+    <section id="server-sign-in">
+      <h2><span class="file-path">server/src/services/sign-in/</span> <span class="badge-info">sign-in by email</span></h2>
+      <ul>
+        <li>Entering an email registers it as a member account if it has none yet (the name starts as the address's local part; the member replaces it on their profile), then emails the sign-in link. A malformed address is refused under the field.</li>
+        <li>The token is 32 random bytes. Only its SHA-256 hash is stored, in the <code>sign_in_links</code> table, which is never exposed as a service. A link works once and expires after 15 minutes.</li>
+        <li>The link opens the client at <code>/?signin=&lt;token&gt;</code>. App.vue trades the token through <code>POST /sign-in-tokens</code>, then removes it from the address bar.</li>
+        <li><code>server/src/mail.ts</code> sends through the SMTP server set in <code>.env</code> (Brevo). <code>server/src/env.ts</code> loads that file once for the whole server.</li>
+      </ul>
+      <h3>.env for email (Brevo)</h3>
+      <pre><code>SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=&lt;your Brevo login email&gt;
+SMTP_PASS=&lt;your Brevo SMTP key&gt;
+MAIL_FROM=Nepal Bipolar Foundation &lt;nepal.bipolar.foundation@gmail.com&gt;
+PUBLIC_APP_URL=http://localhost:5173</code></pre>
+    </section>
+
+    <section id="server-members">
+      <h2><span class="file-path">server/src/services/members/</span> <span class="badge-info">club sign-up</span></h2>
+      <p><code>members.service.ts</code> keeps the <code>members</code> table. <code>POST /members</code> is open to anyone: it checks the name, date of birth, phone and email, and refuses a sign-up unless <code>consent</code> is true. The server records the consent date itself, and every application starts as <code>pending</code> — a client cannot approve itself.</p>
+      <p>Registration and approval are two steps: entering an email on the login screen creates the member <strong>account</strong> (see sign-in above); the member then completes these details on their profile and submits them, and a <strong>super admin</strong> (a user whose <code>roles</code> include <code>SUPER_ADMIN</code>, in <code>server/src/roles.ts</code>) approves them or rejects them with feedback. The patch branches on the caller: a super admin's patch is only the one decision on a pending application — <code>{ status: 'approved', reviewNote? }</code> or <code>{ status: 'rejected', reviewNote }</code>, feedback required to reject, no second decision, and never an edit to the details. A member's patch edits only their own record (<code>user_id</code> links it to the account; a public sign-up is matched by email): editing a rejected profile addresses the feedback and returns it to <code>pending</code>, and editing an approved one sends it back for approval too. <code>GET /members</code> returns everything to a super admin and only the caller's own record to a member. There is no delete. The client shows this as the <strong>Members</strong> screen for a super admin (<code>MembersAdmin.vue</code> — the table is a summary; clicking a row opens a modal with all the member's details and their profile photo (<code>users.avatar</code>, joined onto the member response; initials when they have uploaded none), where the approve and reject-with-feedback actions live) and the approval banner + form on the member's own Profile; the sidebar has no Users menu. <code>prabhat.bikram.singh.jha@gmail.com</code> holds <code>SUPER_ADMIN</code>; only a super admin can hand that role out (the <code>restrictRoles</code> hook in <code>authentication.ts</code> strips it from everyone else's requests).</p>
+      <p><code>members.types.ts</code> holds the <code>Member</code> shape the API returns (with <code>status</code>, <code>reviewedAt</code>, <code>reviewedBy</code> and <code>reviewNote</code>) and the <code>NewMember</code> shape a sign-up form posts.</p>
     </section>
 
     <!-- ===================== CLIENT ===================== -->
@@ -632,7 +690,7 @@
       <h2><span class="file-path">client/src/App.vue</span> <span class="badge-info">root component / page switcher</span></h2>
       <p>Reads <code>auth.isAuthenticated</code> from the Pinia store:</p>
       <ul>
-        <li><strong>Not logged in</strong> → a centered brand header plus either <code>Login.vue</code> or <code>Register.vue</code> (switched by a local <code>showRegister</code> ref fed by the <code>go-register</code>/<code>go-login</code> events).</li>
+        <li><strong>Not logged in</strong> → the home page: the banner image (<code>/images/banner.png</code>, 3768×1126) shown full-width at its natural aspect ratio so nothing is cropped, with the tagline, contact email and members-joined count (from <code>GET /members/count</code>) in a welcome block directly beneath it, beside the <code>Login.vue</code> email form card, then soft content cards — the bipolar-disorder introduction and the World Bipolar Day event (overview, key activities and event goals side by side on desktop). Stacks to one column on small screens.</li>
         <li><strong>Logged in</strong> → <code>Dashboard.vue</code>.</li>
       </ul>
       <p>On mount it calls <code>auth.restore()</code> to validate any saved JWT and pre-fill the session. Because the store is reactive, the whole screen swap happens automatically when <code>auth.user</code> changes — no router is needed. Also holds the global stylesheet (body background, fonts, green brand color).</p>
@@ -658,47 +716,23 @@
 
     <section id="client-login">
       <h2><span class="file-path">client/src/components/Login.vue</span> <span class="badge-info">login form</span></h2>
-      <p>A simple email/password form bound with <code>v-model</code> (email is trimmed + lowercased before sending). On submit it calls <code>auth.login(...)</code>; success fills <code>auth.user</code> and App.vue auto-switches to the Dashboard — <em>nothing needs to be emitted up</em>. Errors are shown in reserved space so the layout doesn't jump; the button is disabled while loading. The only event is <code>go-register</code> to switch screens.</p>
-    </section>
-
-    <section id="client-register">
-      <h2><span class="file-path">client/src/components/Register.vue</span> <span class="badge-info">registration form</span></h2>
-      <p>Registration with an optional profile photo. On submit:</p>
-      <ol>
-        <li><strong>Client-side validation</strong> — required fields, password ≥ 6 chars, password &amp; confirm must match.</li>
-        <li><strong>Upload</strong> (if a file was picked) — sends <code>FormData</code> with field <code>image</code> to <code>POST {SERVER_URL}/upload</code> and gets back the public URL. A live preview shows the chosen image first.</li>
-        <li><strong>Create</strong> — <code>feathers.service('users').create({ name, email, password, avatar })</code>. The server hashes the password.</li>
-        <li><strong>Auto-login</strong> — calls <code>auth.login(...)</code>, which drops the user straight onto the Dashboard.</li>
-      </ol>
-      <p>Duplicate emails are caught by looking for a <code>409</code> status or a "duplicate" message and showing a friendly hint.</p>
+      <p>An email-only form: it asks for an address and calls <code>auth.requestSignInLink(email)</code>, which emails a sign-in link. There is no password and no sign-up form. The server's answer is shown under the form, and a link that did not work (expired, used, or forged) is shown there too, from <code>auth.linkError</code>.</p>
     </section>
 
     <section id="client-dashboard">
       <h2><span class="file-path">client/src/components/Dashboard.vue</span> <span class="badge-info">logged-in shell</span></h2>
-      <p>Two-panel layout: a dark-green sidebar (title, menu buttons <strong>Users</strong> and <strong>Profile</strong>, red <strong>Log out</strong> button) and a main content area that swaps between the selected component based on a local <code>activeMenu</code> ref. Logout simply calls <code>auth.logout()</code>, which empties the store and pops the UI back to the login screen.</p>
-    </section>
-
-    <section id="client-users">
-      <h2><span class="file-path">client/src/components/UsersAdmin.vue</span> <span class="badge-info">user CRUD page</span></h2>
-      <p>The biggest component. Full CRUD over the users service:</p>
-      <ul>
-        <li><strong>Read</strong> — <code>loadUsers()</code> calls <code>users.find()</code> (GET /users) on mount and renders a table (avatar thumbnail or initials, name, email, age, city, join date, actions).</li>
-        <li><strong>Create</strong> — "Add user" opens a modal form → <code>users.create()</code>.</li>
-        <li><strong>Update</strong> — "Edit" opens the same modal prefilled (email is locked when editing because it's the login username) → <code>users.patch(id, {...})</code>. Age is parsed to a number or null; only a new password is required on create.</li>
-        <li><strong>Delete</strong> — "Delete" asks for <code>window.confirm()</code> then calls <code>users.remove(id)</code>.</li>
-      </ul>
-      <p>After every mutation it reloads the table and shows a status message; duplicate-email errors map to a friendly hint.</p>
+      <p>Two-panel layout: a dark-green sidebar (title, a <strong>Members</strong> button for a super admin, <strong>Profile</strong>, and a red <strong>Log out</strong> button) and a main content area that swaps between the selected component based on a local <code>activeMenu</code> ref. There is no Users menu. A super admin lands on Members; everyone else lands on Profile. Logout simply calls <code>auth.logout()</code>, which empties the store and pops the UI back to the login screen.</p>
+      <p>The old Users CRUD screen (<code>UsersAdmin.vue</code>) was removed with the menu; the <code>/users</code> API itself is unchanged.</p>
     </section>
 
     <section id="client-profile">
-      <h2><span class="file-path">client/src/components/Profile.vue</span> <span class="badge-info">profile page</span></h2>
-      <p>Shows the logged-in user's photo (or initials placeholder), name, and read-only email. The user can:</p>
+      <h2><span class="file-path">client/src/components/Profile.vue</span> <span class="badge-info">member profile &amp; approval</span></h2>
+      <p>The member's own page. On mount it loads the caller's own member record (<code>members.find()</code> — the server returns only their own to a non-super-admin) and shows an approval banner: not submitted yet, waiting for a super admin, approved, or <strong>rejected with the super admin's feedback</strong>. The form holds the membership details (full name, date of birth, gender, phone, address, district, membership type, emergency contact; the email is the read-only login address).</p>
       <ul>
-        <li>Change their photo — upload to <code>/upload</code> then <code>users.patch(id, { avatar })</code>.</li>
-        <li>Change their name — <code>users.patch(id, { name })</code>.</li>
-        <li>Log out.</li>
+        <li><strong>First submit</strong> — consent checkbox, then <code>members.create(details)</code> → <code>pending</code>.</li>
+        <li><strong>Edit &amp; resubmit</strong> — <code>members.patch(id, { ...details, resubmit: true })</code>. Editing a rejected profile addresses the feedback and goes back to <code>pending</code>; editing an approved one likewise needs approval again.</li>
+        <li><strong>Photo &amp; account name</strong> — ordinary settings that save immediately: upload → <code>users.patch(id, { avatar })</code>, and the account name follows the member's full name; <code>auth.updateUser(updated)</code> refreshes the store.</li>
       </ul>
-      <p>Only changed fields are sent. After a successful save it calls <code>auth.updateUser(updated)</code> so every screen reflects the new data, then shows "Profile saved."</p>
     </section>
 
     <section id="client-env">
@@ -711,7 +745,7 @@
       <h2>Key takeaways</h2>
       <ul>
         <li><strong>One command to run:</strong> <code>npm run dev</code> locally or <code>docker compose up --build</code> for the full stack.</li>
-        <li><strong>Feathers powers everything:</strong> services auto-become REST endpoints, hooks handle security and the two-collection sync, and the same client library mirrors the server in the browser.</li>
+        <li><strong>Feathers powers everything:</strong> services auto-become REST endpoints, hooks handle security and the two-table sync, and the same client library mirrors the server in the browser.</li>
         <li><strong>Passwords are never stored or returned</strong> in plain text — <code>hashPassword</code> and <code>protect</code> hooks enforce it server-side.</li>
         <li><strong>The data model is normalized</strong> behind the API: <code>users</code> + <code>user_details</code>, kept in sync by the users service hooks.</li>
         <li><strong>Dev vs. prod:</strong> Vite serves the client in dev (port 5173, CORS to 3030); in the Docker image the Feathers server serves the built SPA from the same origin (3030).</li>

@@ -12,16 +12,19 @@ import type { AuthenticationService } from '@feathersjs/authentication'
 // The shape of config/default.json (read via app.get(...))
 export interface Configuration {
   port: number
-  mongodb: string
   authentication: unknown
 }
 
 // The list of Feathers services mounted on this app.
-// `users` and `user-details` are typed loosely (any) because
-// feathers-mongoose does not ship TypeScript types yet.
+// `users`, `user-details` and `members` are typed loosely (any):
+// their services are plain objects over Turso tables.
 export interface ServiceTypes {
   users: any
   'user-details': any
+  members: any
+  'members/count': any
+  'sign-in-links': any
+  'sign-in-tokens': any
   authentication: AuthenticationService
 }
 

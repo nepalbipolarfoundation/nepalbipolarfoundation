@@ -1,42 +1,31 @@
 <!-- ============================================================
-  Login.vue — The login form.
-  On submit it calls the server's /authentication endpoint with
-  the 'local' strategy (email + password) through the Pinia auth
-  store. When it succeeds, the store fills in `auth.user`, which
-  makes App.vue switch to the Dashboard automatically — nothing
-  needs to be emitted up.
+  Login.vue — The sign-in form. No password: it emails a sign-in
+  link to the address typed here. An address with no account yet is
+  registered as a member account first, then emailed the same link.
+  Opening that link (App.vue) signs the person in through the auth
+  store; new members then complete their details on their profile.
 ============================================================ -->
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 
-// Emit lets this component ask its parent (App.vue) to switch to
-// the registration screen. Only this one stays an event.
-const emit = defineEmits<{
-  'go-register': []
-}>()
-
-// The store owns the login state; we just call its action.
 const auth = useAuthStore()
 
-// ---- Form state (two-way bound to the inputs with v-model) ----
 const email = ref('')
-const password = ref('')
-const error = ref('') // shown when login fails
-const loading = ref(false) // disables the button while the request runs
+const sent = ref('') // the server's "check your inbox" answer
+const error = ref('')
+const loading = ref(false)
 
 async function submit(): Promise<void> {
   error.value = ''
+  sent.value = ''
   loading.value = true
   try {
-    // Ask the store to log us in ('local' = email + password).
-    // On success it stores the user → App.vue shows the Dashboard.
-    await auth.login(email.value.trim().toLowerCase(), password.value)
+    sent.value = await auth.requestSignInLink(email.value.trim().toLowerCase())
   } catch (e) {
-    // e.message is a human-readable error from the server.
-    error.value = e instanceof Error ? e.message : 'Login failed. Please try again.'
+    error.value = e instanceof Error ? e.message : 'The link could not be sent. Please try again.'
   } finally {
-    loading.value = false // always re-enable the button
+    loading.value = false
   }
 }
 </script>
@@ -45,25 +34,21 @@ async function submit(): Promise<void> {
   <div class="card">
     <h2>Log in</h2>
 
-    <!-- @submit.prevent runs submit() and stops the page from reloading -->
     <form @submit.prevent="submit">
       <label for="email">Email</label>
       <input id="email" v-model.trim="email" type="email" placeholder="you@example.com" required />
 
-      <label for="password">Password</label>
-      <input id="password" v-model="password" type="password" placeholder="Your password" required />
-
-      <!-- Reserved space for the error message so the form doesn't jump -->
-      <p class="error">{{ error }}</p>
+      <p class="error">{{ error || auth.linkError }}</p>
+      <p v-if="sent" class="sent">{{ sent }}</p>
 
       <button type="submit" :disabled="loading">
-        {{ loading ? 'Logging in...' : 'Log in' }}
+        {{ loading ? 'Sending...' : 'Email me a sign-in link' }}
       </button>
     </form>
+    <p class="hint">New here? Entering your email creates your member account and emails you a sign-in link.</p>
 
-    <!-- Emits 'go-register' so App.vue switches to the registration form -->
     <p class="switch">
-      <a href="#" @click.prevent="emit('go-register')">Create an account</a>/<a href="#top"">Go to top</a>
+      <a href="#top">Go to top</a>
     </p>
   </div>
 </template>
@@ -101,6 +86,8 @@ button {
 }
 button:disabled { opacity: 0.6; cursor: not-allowed; }
 .error { color: #c62828; font-size: 0.85rem; min-height: 1.2em; margin: 0.5rem 0 0; }
+.sent { color: #2e7d32; font-size: 0.9rem; margin: 0.5rem 0 0; }
+.hint { color: #777; font-size: 0.85rem; text-align: center; margin: 0.8rem 0 0; }
 .switch { text-align: center; font-size: 0.9rem; margin: 1rem 0 0; }
 .switch a { color: #2e7d32; }
 </style>

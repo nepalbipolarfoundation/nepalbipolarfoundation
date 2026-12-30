@@ -1,43 +1,38 @@
 # ============================================================
-# docker-compose.yml — runs the whole stack with one command:
+# docker-compose.yml — runs the app with one command:
 #
 #   docker compose up --build
 #
-# Two containers:
-#   - mongo: the database the app stores its data in.
-#   - app:   the full-stack image built by the Dockerfile
-#            (Vue frontend + Feathers API together on port 3030).
+# One container: the full-stack image built by the Dockerfile
+# (Vue frontend + Feathers API together on port 3030). Its data
+# lives in Turso, not in a container.
 #
-# The app container tells the server which MongoDB to use through
-# the MONGODB_URI environment variable (server/src/index.ts reads it).
+# Turso needs two keys in the .env file beside this one:
+#   db_url    the libsql:// address of the database
+#   db_token  its access token
+# Compose reads them from .env when it starts the app, and passes
+# them into the container. .env is never copied into the image.
+#
+# Sign-in links are emailed through an SMTP server, set in .env as
+# SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS and MAIL_FROM.
 # ============================================================
 
 services:
-  mongo:
-    image: mongo:7
-    restart: unless-stopped
-    healthcheck:
-      test: mongosh --eval 'db.adminCommand("ping")'
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    volumes:
-      # Keep the database data on your machine, not inside the container,
-      # so it survives `docker compose down`.
-      - mongo-data:/data/db
-
   app:
     build: .
     restart: unless-stopped
-    depends_on:
-      mongo:
-        condition: service_healthy
     environment:
-      # The `mongo` hostname resolves to the MongoDB container above.
-      - MONGODB_URI=mongodb://mongo:27017/nepal-bipolar-foundation
+      - db_url=${db_url}
+      - db_token=${db_token}
+      # Email for sign-in links (see .env): any SMTP server works.
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_SECURE=${SMTP_SECURE:-false}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - MAIL_FROM=${MAIL_FROM}
+      # The address written into the links: the site the browser opens.
+      - PUBLIC_APP_URL=${PUBLIC_APP_URL:-http://localhost:3030}
     ports:
       # Expose the app (frontend + API) on http://localhost:3030.
       - "3030:3030"
-
-volumes:
-  mongo-data:

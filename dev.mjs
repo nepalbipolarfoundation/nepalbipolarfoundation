@@ -46,7 +46,7 @@ function run(label, cwd, script) {
 
 const children = []
 
-// Server: Feathers API + MongoDB on http://localhost:3030
+// Server: Feathers API + Turso on http://localhost:3030
 children.push(run('server', path.join(root, 'server'), 'dev'))
 // Client: Vue dev server on http://localhost:5173
 children.push(run('client', path.join(root, 'client'), 'dev'))

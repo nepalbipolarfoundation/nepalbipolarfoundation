@@ -18,28 +18,14 @@
 //   - remove: delete the details row along with the user.
 // ============================================================
 
-import feathersMongoose from 'feathers-mongoose'
 import type { HookContext } from '@feathersjs/feathers'
-import { createModel } from './users.model.js'
+import { usersTable } from './users.model.js'
+import { tursoService } from '../../turso-service.js'
 import type { Application } from '../../types.js'
 
-// feathers-mongoose is a CommonJS package. At runtime the default import
-// is the whole module.exports object, so `Service` lives on it. The
-// shipped TypeScript types describe the default as a factory function
-// instead, so this cast realigns the types with reality.
-const { Service } = feathersMongoose as unknown as {
-  Service: new (options: { Model: unknown }) => any
-}
-
 export const users = (app: Application): void => {
-  // Options tell the adapter which Mongoose model to use.
-  const options = {
-    Model: createModel(),
-  }
-
-  // Create the service and mount it at /users.
-  // (Feathers mounts it under '/users' automatically.)
-  app.use('users', new Service(options))
+  // Create the service and mount it at /users (the users table in Turso).
+  app.use('users', tursoService(usersTable) as any)
 
   const userService = app.service('users')
 

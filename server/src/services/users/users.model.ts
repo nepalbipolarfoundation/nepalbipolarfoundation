@@ -1,42 +1,33 @@
 // ============================================================
-// users.model.ts — The shape of a user document in MongoDB.
+// users.model.ts — The users table in Turso.
 //
-// A "schema" is like a blueprint: it says what fields a user has
-// and what type each field is. mongoose.model turns that blueprint
-// into an object we can query (find, save, delete) in the database.
-//
-// `Model<User>` connects the schema to our TypeScript User type,
-// so mongoose queries are type-checked too.
+// The table is created at startup (createTable), and the
+// service in turso-service.ts reads and writes it. Email is the
+// login name: it is stored lower-case and trimmed, and UNIQUE, so
+// the database refuses a second account with the same address.
 // ============================================================
 
-import mongoose, { Schema, type Model } from 'mongoose'
-import type { User } from './users.types.js'
+import type { Table, Row } from '../../turso-service.js'
 
-export const createModel = (): Model<User> => {
-  const schema = new Schema<User>({
-    // Full name shown on the profile page
-    name: { type: String, required: true },
-
-    // Used as the login username. lowercase/trim normalise input.
-    // unique: true creates a database index that rejects duplicate emails.
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-
-    // Hashed password (never store the plain text!)
-    password: { type: String, required: true },
-
-    // Public URL of the uploaded profile image (may be null)
-    avatar: { type: String, default: null },
-
-    // Role-based access control — array of role strings (e.g. ["admin", "editor"])
-    roles: { type: [String], default: [] },
-
-    // NOTE: age and city are NOT stored here anymore. They live in
-    // the separate "user_details" collection (see user-details.model.js).
-    // The /users service hooks move them in/out automatically.
-
-    // createdAt / updatedAt are added automatically by mongoose
-  }, { timestamps: true })
-
-  // "users" is the MongoDB collection name.
-  return mongoose.model<User>('users', schema)
+export const usersTable: Table = {
+  name: 'users',
+  sql: `CREATE TABLE IF NOT EXISTS users (
+    _id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password TEXT NOT NULL,
+    avatar TEXT,
+    roles TEXT NOT NULL DEFAULT '[]',
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL
+  )`,
+  fields: ['_id', 'name', 'email', 'password', 'avatar', 'roles', 'createdAt', 'updatedAt'],
+  json: ['roles'],
+  defaults: { avatar: null, roles: [] },
+  normalise: (data: Row): Row => {
+    const out: Row = { ...data }
+    if (typeof out.name === 'string') out.name = out.name.trim()
+    if (typeof out.email === 'string') out.email = out.email.trim().toLowerCase()
+    return out
+  },
 }

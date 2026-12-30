@@ -1,9 +1,9 @@
 // ============================================================
 // users.types.ts — The TypeScript shape of a user document.
-// Mirrors the mongoose schema in users.model.ts.
+// Mirrors the table in users.model.ts.
 //
 // `age` and `city` are not stored on the user document; the users
-// service hooks attach them from the "user_details" collection so
+// service hooks attach them from the "user_details" table so
 // every API response still includes them.
 // ============================================================
 

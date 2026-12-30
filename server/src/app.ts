@@ -29,6 +29,8 @@ import { fileURLToPath } from 'url'
 import { authentication } from './authentication.js' // login / JWT logic
 import { users } from './services/users/users.service.js' // the /users service
 import { userDetails } from './services/user-details/user-details.service.js' // the /user-details service
+import { membersService } from './services/members/members.service.js' // the /members service, in Turso
+import { signIn } from './services/sign-in/sign-in.service.js' // sign-in and sign-up by email link
 import { upload } from './upload.js' // the /upload route for profile images
 import type { Application, Configuration, ServiceTypes } from './types.js'
 
@@ -65,6 +67,12 @@ app.configure(users)
 
 // 7b) The /user-details service (age + city, kept separate from users).
 app.configure(userDetails)
+
+// 7d) The /members service: club members, stored in Turso (db_url in .env).
+app.configure(membersService)
+
+// 7e) Sign-in and sign-up by email link: POST /sign-in-links, POST /sign-in-tokens.
+app.configure(signIn)
 
 // 7c) Serve the built Vue client (used in production / Docker).
 //     In development the client runs on its own Vite server (port 5173),

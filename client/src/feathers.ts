@@ -27,6 +27,30 @@ export interface User {
   updatedAt: string
 }
 
+// A club member application. New applications are 'pending'; only a
+// super admin can approve or reject them.
+export interface Member {
+  id: string
+  fullName: string
+  dateOfBirth: string
+  gender: string | null
+  phone: string
+  email: string | null
+  address: string | null
+  district: string | null
+  membershipType: string
+  emergencyName: string | null
+  emergencyPhone: string | null
+  joinedAt: string
+  consentAt: string
+  status: 'pending' | 'approved' | 'rejected'
+  reviewedAt: string | null
+  reviewedBy: string | null
+  reviewNote: string | null
+  userId: string | null
+  avatar: string | null
+}
+
 // Which services exist, and their typed methods. This is what makes
 // `feathers.service('users').create(...)` fully type-checked.
 export interface ServiceTypes {
@@ -35,6 +59,28 @@ export interface ServiceTypes {
     create(data: { name: string; email: string; password: string; avatar?: string | null; age?: number | null; city?: string | null; roles?: string[] }): Promise<User>
     patch(id: string, data: Partial<Pick<User, 'name' | 'avatar' | 'age' | 'city' | 'roles'>>): Promise<User>
     remove(id: string): Promise<User>
+  }
+  members: {
+    find(params?: { query?: { status?: Member['status'] } }): Promise<Member[]>
+    create(data: {
+      fullName: string; dateOfBirth: string; gender?: string; phone: string; email?: string
+      address?: string; district?: string; membershipType?: string
+      emergencyName?: string; emergencyPhone?: string; consent: boolean
+    }): Promise<Member>
+    // Super admin: { status, reviewNote }. Member editing their own
+    // profile: the detail fields, optionally resubmit: true.
+    patch(id: string, data: {
+      status?: 'approved' | 'rejected'; reviewNote?: string | null; resubmit?: boolean
+      fullName?: string; dateOfBirth?: string; gender?: string; phone?: string
+      address?: string; district?: string; membershipType?: string
+      emergencyName?: string; emergencyPhone?: string
+    }): Promise<Member>
+  }
+  'sign-in-links': {
+    create(data: { email: string }): Promise<{ message: string }>
+  }
+  'sign-in-tokens': {
+    create(data: { token: string }): Promise<{ accessToken: string; user: User }>
   }
   authentication: {
     create(data: Record<string, unknown>): Promise<unknown>

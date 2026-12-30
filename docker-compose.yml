@@ -24,7 +24,9 @@ services:
     environment:
       - db_url=${db_url}
       - db_token=${db_token}
-      # Email for sign-in links (see .env): any SMTP server works.
+      # Email for sign-in links (see .env). BREVO_API_KEY sends over
+      # HTTPS (works where SMTP ports are blocked, e.g. Render free).
+      - BREVO_API_KEY=${BREVO_API_KEY:-}
       - SMTP_HOST=${SMTP_HOST}
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_SECURE=${SMTP_SECURE:-false}

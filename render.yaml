@@ -11,6 +11,12 @@ services:
     plan: free
     healthCheckPath: /
     envVars:
+      # Brevo's HTTPS API for sign-in emails: Render's free tier
+      # blocks outbound SMTP, so SMTP_HOST/SMTP_PASS alone time out.
+      # The key's IP restriction must be off in Brevo (the egress
+      # IP here is not fixed).
+      - key: BREVO_API_KEY
+        sync: false
       - key: db_url
         sync: false
       - key: db_token

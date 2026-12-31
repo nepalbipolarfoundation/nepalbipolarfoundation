@@ -385,7 +385,7 @@
         <tr><td><span class="method method-patch">PATCH</span></td><td><code>/users/:id</code></td><td>JWT</td><td>Update name / avatar / age / city</td></tr>
         <tr><td><span class="method method-del">DELETE</span></td><td><code>/users/:id</code></td><td>JWT</td><td>Delete a user (and their details row)</td></tr>
         <tr><td><span class="method method-post">POST</span></td><td><code>/upload</code></td><td>—</td><td>Upload profile image (multipart, field <code>image</code>) → returns <code>{ url }</code></td></tr>
-        <tr><td><span class="method method-get">GET</span></td><td><code>/public/uploads/*</code></td><td>—</td><td>Static files: the uploaded images</td></tr>
+        <tr><td><span class="method method-get">GET</span></td><td><code>/public/uploads/*</code></td><td>—</td><td>Static files: legacy uploaded images (new uploads go to Cloudflare R2)</td></tr>
         <tr><td><span class="method method-get">GET</span></td><td><code>/user-details*</code></td><td>JWT</td><td>Exposed REST but only used internally by hooks</td></tr>
         <tr><td><span class="method method-post">POST</span></td><td><code>/sign-in-links</code></td><td>—</td><td>Email a sign-in link. An address with no account is registered as a member account first, then emailed the same link</td></tr>
         <tr><td><span class="method method-post">POST</span></td><td><code>/sign-in-tokens</code></td><td>—</td><td>Trade the token from the link for a JWT and the user. A link works once and expires after 15 minutes</td></tr>
@@ -478,7 +478,8 @@
         <tr><td>@feathersjs/configuration</td><td>Loads config/default.json into <code>app.get(...)</code></td></tr>
         <tr><td>@feathersjs/authentication, -local</td><td>JWT + email/password login, password hashing, protect hook</td></tr>
         <tr><td>@libsql/client</td><td>Turso (libSQL) client: runs SQL against the database</td></tr>
-        <tr><td>multer</td><td>Multipart file uploads (profile images)</td></tr>
+        <tr><td>multer</td><td>Multipart file uploads (profile images), in memory</td></tr>
+        <tr><td>@aws-sdk/client-s3</td><td>Uploads profile images to Cloudflare R2</td></tr>
         <tr><td>cors</td><td>Allows the Vite dev origin (5173) to call the API (3030)</td></tr>
       </table>
     </section>
@@ -566,11 +567,11 @@
       <h2><span class="file-path">server/src/upload.ts</span> <span class="badge-info">profile image uploads</span></h2>
       <p>A plain Express route (not a Feathers service — totally fine, they mix freely).</p>
       <ul>
-        <li>Uses <strong>multer</strong> with <code>diskStorage</code>, saving into <code>server/public/uploads/</code> (created recursively on first use).</li>
-        <li>Filenames are unique: <code>avatar-&lt;timestamp&gt;-&lt;random&gt;.&lt;ext&gt;</code>, so two users can't overwrite each other.</li>
+        <li>Uses <strong>multer</strong> with <code>memoryStorage()</code> and uploads the buffer to Cloudflare R2 via <code>@aws-sdk/client-s3</code> (<code>PutObject</code>), configured from the <code>R2_ENDPOINT</code>, <code>R2_BUCKET_NAME</code>, <code>R2_PUBLIC_URL</code>, <code>R2_ACCESS_KEY_ID</code> and <code>R2_SECRET_ACCESS_KEY</code> variables in <code>.env</code>.</li>
+        <li>Keys are unique: <code>avatars/avatar-&lt;timestamp&gt;-&lt;random&gt;.&lt;ext&gt;</code>, so two users can't overwrite each other.</li>
         <li>Only safe image extensions are kept (<code>.jpg/.jpeg/.png/.gif/.webp</code>); anything else falls back to <code>.jpg</code>.</li>
         <li>Limits: one file, 2 MB max, MIME must start with <code>image/</code>.</li>
-        <li>On success it returns <code>{ url: "http://host/public/uploads/avatar-...jpg" }</code>, which the client stores on the user record.</li>
+        <li>On success it returns <code>{ url: "&lt;R2_PUBLIC_URL&gt;/avatars/avatar-...jpg" }</code>, which the client stores on the user record.</li>
       </ul>
     </section>
 

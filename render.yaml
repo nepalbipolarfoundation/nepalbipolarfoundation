@@ -40,3 +40,14 @@ services:
         value: https://nepalbipolarfoundation.org
       - key: LOCAL_APP_URL
         value: http://localhost:5173
+      # Profile photos are stored in Cloudflare R2 (same values as .env).
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+      - key: R2_PUBLIC_URL
+        sync: false

@@ -8,7 +8,7 @@
   count.
 ============================================================ -->
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import feathers, { type Banner } from '../feathers'
 import { useAuthStore } from '../stores/auth'
 
@@ -22,6 +22,17 @@ const message = ref('')
 
 const banners = ref<Banner[]>([])
 
+// Three banners per page so a long history stays easy to browse.
+const PAGE_SIZE = 3
+const page = ref(1)
+const totalPages = computed(() => Math.max(1, Math.ceil(banners.value.length / PAGE_SIZE)))
+const pagedBanners = computed(() =>
+  banners.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE),
+)
+function goPage(next: number): void {
+  page.value = Math.min(totalPages.value, Math.max(1, next))
+}
+
 // Which banner the form is open for: '' when closed, 'new' for a new
 // one, or a banner's id when editing it.
 const editingId = ref('')
@@ -34,6 +45,7 @@ async function load(): Promise<void> {
   error.value = ''
   try {
     banners.value = await feathers.service('banners').find()
+    if (page.value > totalPages.value) page.value = totalPages.value
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Could not load the banners.'
   } finally {
@@ -171,7 +183,7 @@ async function remove(banner: Banner): Promise<void> {
 
     <!-- Banner history rows -->
     <div class="list" v-if="!loading && banners.length">
-      <div class="row" v-for="b in banners" :key="b._id" :class="{ on: b.enabled }">
+      <div class="row" v-for="b in pagedBanners" :key="b._id" :class="{ on: b.enabled }">
         <div class="row-main">
           <div class="row-title">
             <strong>{{ b.title || 'Untitled banner' }}</strong>
@@ -198,6 +210,11 @@ async function remove(banner: Banner): Promise<void> {
           <button class="danger" :disabled="busyId === b._id" @click="remove(b)">Delete</button>
         </div>
       </div>
+      <nav class="pager" v-if="totalPages > 1" aria-label="Banner pages">
+        <button class="secondary" :disabled="page === 1" @click="goPage(page - 1)">← Previous</button>
+        <span>Page {{ page }} of {{ totalPages }}</span>
+        <button class="secondary" :disabled="page === totalPages" @click="goPage(page + 1)">Next →</button>
+      </nav>
     </div>
   </section>
 </template>
@@ -215,6 +232,7 @@ async function remove(banner: Banner): Promise<void> {
 .form-card h3 { margin: 0 0 0.4rem; color: #2e7d32; }
 .sub { display: block; color: #888; font-size: 0.8rem; margin-top: 0.15rem; }
 .list { display: flex; flex-direction: column; gap: 0.8rem; max-width: 760px; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 0.9rem; margin-top: 1rem; color: #555; font-size: 0.88rem; max-width: 760px; }
 .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; background: #fff; border: 1px solid #eef1ef; border-radius: 12px; padding: 1rem 1.2rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05); }
 .row.on { border-color: #b9dfc5; border-left: 5px solid #1d7a3a; }
 .row-main { min-width: 0; flex: 1; }

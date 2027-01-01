@@ -436,11 +436,12 @@ body {
 }
 .home-banner :deep(.banner-date),
 .banner-modal :deep(.banner-date) {
-  background: #fff3b0;
-  color: #6b4e00;
+  background: #e8f3ec;
+  color: #1d7a3a;
   font-weight: 700;
-  padding: 0 3px;
-  border-radius: 3px;
+  padding: 0.05rem 0.5rem;
+  border: 1.5px solid #2e9e57;
+  border-radius: 999px;
 }
 .modal-overlay {
   position: fixed;

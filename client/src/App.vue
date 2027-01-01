@@ -100,8 +100,9 @@ const bannerLong = computed(() => {
   return body.length > 260 || body.split("\n").length > 4;
 });
 
-// Dates written in a banner ("March 30, 2027", "30 March", "30/03/2027",
-// "2027-03-30", "March 2027") are highlighted in the banner and its modal.
+// Dates ("March 30, 2027", "30 March", "30/03/2027", "2027-03-30",
+// "March 2027") and titles (Mr, Mrs, Ms, Miss) written in a banner are
+// highlighted in the banner and its modal.
 const MONTH_NAMES =
   "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
 const DATE_PATTERN = new RegExp(
@@ -111,6 +112,7 @@ const DATE_PATTERN = new RegExp(
     `\\b${MONTH_NAMES}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?\\b`,
     `\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_NAMES}\\.?(?:,?\\s+\\d{4})?\\b`,
     `\\b${MONTH_NAMES}\\.?\\s+\\d{4}\\b`,
+    "\\b(?:Miss|Mrs|Ms|Mr)\\.?",
   ].join("|"),
   "gi",
 );

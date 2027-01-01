@@ -33,7 +33,7 @@ const gender = ref('')
 const phone = ref('')
 const address = ref('')
 const district = ref('')
-const membershipType = ref('general')
+const membershipType = ref('General')
 const emergencyName = ref('')
 const emergencyPhone = ref('')
 const consent = ref(false)
@@ -43,6 +43,11 @@ const preview = ref(user.value.avatar) // current photo (or null)
 const saving = ref(false)
 const message = ref('')
 const error = ref('')
+
+const capitaliseMembership = (value: string): string => {
+  const trimmed = value.trim()
+  return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : 'General'
+}
 
 // Show the user's initials when no photo was uploaded.
 const initials = computed((): string => {
@@ -71,7 +76,7 @@ async function loadMember(): Promise<void> {
       phone.value = member.value.phone
       address.value = member.value.address ?? ''
       district.value = member.value.district ?? ''
-      membershipType.value = member.value.membershipType
+      membershipType.value = capitaliseMembership(member.value.membershipType)
       emergencyName.value = member.value.emergencyName ?? ''
       emergencyPhone.value = member.value.emergencyPhone ?? ''
       consent.value = true
@@ -132,7 +137,7 @@ async function save(): Promise<void> {
       email: user.value.email,
       address: address.value.trim() || undefined,
       district: district.value.trim() || undefined,
-      membershipType: membershipType.value.trim() || 'general',
+      membershipType: capitaliseMembership(membershipType.value),
       emergencyName: emergencyName.value.trim() || undefined,
       emergencyPhone: emergencyPhone.value.trim() || undefined,
       consent: true,
@@ -236,7 +241,7 @@ async function logout(): Promise<void> {
       <input id="district" v-model.trim="district" type="text" />
 
       <label for="membership-type">Membership type</label>
-      <input id="membership-type" v-model.trim="membershipType" type="text" placeholder="general" />
+      <input id="membership-type" v-model="membershipType" type="text" readonly aria-readonly="true" />
 
       <label for="emergency-name">Emergency contact name</label>
       <input id="emergency-name" v-model.trim="emergencyName" type="text" />
@@ -303,7 +308,8 @@ input, select {
   box-sizing: border-box;
   font: inherit;
 }
-input:disabled { background: #f2f2f2; }
+input:disabled,
+input[readonly] { background: #f2f2f2; color: #444; cursor: default; }
 .banner { border-radius: 8px; padding: 0.8rem 1rem; font-size: 0.9rem; margin-top: 1rem; }
 .banner.none { background: #f3f6f4; color: #4a554f; }
 .banner.pending { background: #fff3e0; color: #e65100; }

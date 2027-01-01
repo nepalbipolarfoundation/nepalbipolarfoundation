@@ -74,23 +74,6 @@ const optional = (value: unknown, max: number): string | null => {
   return trimmed === '' ? null : trimmed.slice(0, max)
 }
 
-// Keep only the simple formatting the feedback editor produces,
-// dropping scripts, styles and every attribute.
-const RICH_TAGS = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'ul', 'ol', 'li', 'p', 'br', 'div', 'span'])
-const richNote = (value: unknown, max: number): string | null => {
-  if (typeof value !== 'string') return null
-  const clean = value
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<\/?([a-z0-9]+)[^>]*>/gi, (full, tag: string) => {
-      const name = tag.toLowerCase()
-      if (!RICH_TAGS.has(name)) return ''
-      return full.startsWith('</') ? `</${name}>` : `<${name}>`
-    })
-    .trim()
-  return clean === '' || clean.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim() === '' ? null : clean.slice(0, max)
-}
-
 // Returns the first problem with a sign-up, under its field name.
 function refusal(data: NewMember): { field: string; message: string } | null {
   const dob = typeof data.dateOfBirth === 'string' ? new Date(data.dateOfBirth) : null
@@ -292,7 +275,7 @@ const members = {
           errors: { status: 'This application has already been decided and cannot be changed.' },
         })
       }
-      const reviewNote = richNote(data.reviewNote, 5000)
+      const reviewNote = optional(data.reviewNote, 500)
       if (status === 'rejected' && !reviewNote) {
         throw new BadRequest('Tell the applicant why the request is rejected.', {
           errors: { reviewNote: 'Tell the applicant why the request is rejected.' },

@@ -40,6 +40,23 @@ const MAX_LIMIT = 50
 // validation, paging and the super-admin gate around it.
 const store = tursoService(postsTable)
 
+// Keep only the simple formatting the post editor produces,
+// dropping scripts, styles and every attribute.
+const RICH_TAGS = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'ul', 'ol', 'li', 'p', 'br', 'div', 'span'])
+const cleanBody = (value: unknown): string => {
+  if (typeof value !== 'string') return ''
+  return value
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<\/?([a-z0-9]+)[^>]*>/gi, (full, tag: string) => {
+      const name = tag.toLowerCase()
+      if (!RICH_TAGS.has(name)) return ''
+      return full.startsWith('</') ? `</${name}>` : `<${name}>`
+    })
+    .trim()
+}
+const bodyText = (clean: string): string => clean.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim()
+
 function refusal(data: { title?: unknown; body?: unknown }): { field: string; message: string } | null {
   if (typeof data.title !== 'string' || !data.title.trim()) {
     return { field: 'title', message: 'A title is required.' }
@@ -47,10 +64,11 @@ function refusal(data: { title?: unknown; body?: unknown }): { field: string; me
   if (data.title.trim().length > MAX_TITLE) {
     return { field: 'title', message: `Keep the title under ${MAX_TITLE} characters.` }
   }
-  if (typeof data.body !== 'string' || !data.body.trim()) {
+  const body = cleanBody(data.body)
+  if (!bodyText(body)) {
     return { field: 'body', message: 'Write something for the post.' }
   }
-  if (data.body.trim().length > MAX_BODY) {
+  if (body.length > MAX_BODY) {
     return { field: 'body', message: `Keep the post under ${MAX_BODY} characters.` }
   }
   return null
@@ -110,7 +128,7 @@ const posts = {
     const user = params.user
     return (await store.create({
       title: String(data.title).trim().slice(0, MAX_TITLE),
-      body: String(data.body).trim().slice(0, MAX_BODY),
+      body: cleanBody(data.body).slice(0, MAX_BODY),
       // Posts speak for the foundation, not for the admin personally.
       authorName: 'Nepal Bipolar Foundation',
       authorEmail: typeof user?.email === 'string' ? user.email : null,
@@ -127,7 +145,7 @@ const posts = {
     if (problem) throw new BadRequest(problem.message, { errors: { [problem.field]: problem.message } })
     return (await store.patch(id, {
       title: merged.title.trim().slice(0, MAX_TITLE),
-      body: merged.body.trim().slice(0, MAX_BODY),
+      body: cleanBody(merged.body).slice(0, MAX_BODY),
     })) as unknown as Post
   },
 

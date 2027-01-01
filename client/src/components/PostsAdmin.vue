@@ -10,6 +10,8 @@
 import { computed, onMounted, ref } from 'vue'
 import feathers, { type Post } from '../feathers'
 import { useAuthStore } from '../stores/auth'
+import { isRichTextEmpty } from '../richtext'
+import RichTextEditor from './RichTextEditor.vue'
 
 const auth = useAuthStore()
 
@@ -75,13 +77,13 @@ async function save(): Promise<void> {
     formError.value = 'A title is required.'
     return
   }
-  if (!form.value.body.trim()) {
+  if (isRichTextEmpty(form.value.body)) {
     formError.value = 'Write something for the post.'
     return
   }
   saving.value = true
   try {
-    const data = { title: form.value.title.trim(), body: form.value.body.trim() }
+    const data = { title: form.value.title.trim(), body: form.value.body }
     if (editingId.value) {
       await feathers.service('posts').patch(editingId.value, data)
       message.value = 'Post updated.'
@@ -115,7 +117,10 @@ async function remove(post: Post): Promise<void> {
 }
 
 const date = (value: string): string => new Date(value).toLocaleDateString()
-const excerpt = (body: string): string => (body.length > 220 ? `${body.slice(0, 220)}…` : body)
+const excerpt = (body: string): string => {
+  const text = body.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()
+  return text.length > 220 ? `${text.slice(0, 220)}…` : text
+}
 </script>
 
 <template>
@@ -172,7 +177,11 @@ const excerpt = (body: string): string => (body.length > 220 ? `${body.slice(0, 
           <label for="post-title">Title</label>
           <input id="post-title" v-model.trim="form.title" type="text" maxlength="200" placeholder="Post title" required />
           <label for="post-body">Body</label>
-          <textarea id="post-body" v-model="form.body" rows="9" placeholder="Write the post…" required />
+          <RichTextEditor
+            id="post-body"
+            v-model="form.body"
+            placeholder="Write the post…"
+          />
           <p class="error">{{ formError }}</p>
           <div class="modal-actions">
             <button type="button" class="ghost" @click="showForm = false">Cancel</button>

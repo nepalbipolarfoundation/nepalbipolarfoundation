@@ -19,6 +19,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useAuthStore } from "./stores/auth";
 import feathers, { SERVER_URL, type Post } from "./feathers";
+import { sanitizeRichText } from "./richtext";
 import Login from "./components/Login.vue";
 import Dashboard from "./components/Dashboard.vue";
 
@@ -186,7 +187,7 @@ onMounted(async () => {
                 {{ postDate(p.createdAt) }}<span v-if="p.authorName"> · by {{ p.authorName }}</span>
               </p>
               <h3>{{ p.title }}</h3>
-              <p class="post-body">{{ p.body }}</p>
+              <div class="post-body" v-html="sanitizeRichText(p.body)"></div>
             </article>
           </div>
           <nav class="posts-pager" v-if="postsTotalPages > 1" aria-label="Posts pages">
@@ -434,6 +435,9 @@ body {
   color: #3c4c41;
   white-space: pre-line;
 }
+.post-body :deep(p) { margin: 0.35rem 0; }
+.post-body :deep(ul) { margin: 0.35rem 0; padding-left: 1.3rem; }
+.post-body :deep(ol) { margin: 0.35rem 0; padding-left: 1.3rem; }
 .posts-pager {
   display: flex;
   align-items: center;

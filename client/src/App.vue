@@ -104,6 +104,30 @@ const bannerLong = computed(() => {
   return text.length > 260 || text.split("\n").length > 4;
 });
 
+// Dates written in a banner ("March 30, 2027", "30 March", "30/03/2027",
+// "2027-03-30", "March 2027") are highlighted in the banner and its modal.
+const MONTH_NAMES =
+  "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+const DATE_PATTERN = new RegExp(
+  [
+    "\\b\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}\\b",
+    "\\b\\d{1,2}[/.]\\d{1,2}[/.]\\d{2,4}\\b",
+    `\\b${MONTH_NAMES}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?\\b`,
+    `\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_NAMES}\\.?(?:,?\\s+\\d{4})?\\b`,
+    `\\b${MONTH_NAMES}\\.?\\s+\\d{4}\\b`,
+  ].join("|"),
+  "gi",
+);
+
+function highlightBannerText(text: string): string {
+  const escaped = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+  return escaped.replace(DATE_PATTERN, (match) => `<mark class="banner-date">${match}</mark>`);
+}
+
 async function loadBanner(): Promise<void> {
   try {
     const rows = await feathers.service("banners").find();
@@ -159,8 +183,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
               <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
             </svg>
           </button>
-          <strong v-if="banner.title">{{ banner.title }}</strong>
-          <p v-if="banner.message">{{ banner.message }}</p>
+          <strong v-if="banner.title" v-html="highlightBannerText(banner.title)"></strong>
+          <p v-if="banner.message" v-html="highlightBannerText(banner.message)"></p>
         </div>
       </div>
 
@@ -176,11 +200,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
               <span class="count-dot" aria-hidden="true"></span>{{ memberCountLabel }}
             </span>
             <div class="home-banner" v-if="bannerVisible && banner">
-              <strong v-if="banner.title">{{ banner.title }}</strong>
+              <strong v-if="banner.title" v-html="highlightBannerText(banner.title)"></strong>
               <p
                 v-if="banner.message"
                 :class="{ clipped: bannerLong }"
-              >{{ banner.message }}</p>
+                v-html="highlightBannerText(banner.message)"
+              ></p>
               <button
                 v-if="bannerLong"
                 type="button"
@@ -408,6 +433,14 @@ body {
 }
 .see-more:hover {
   text-decoration: underline;
+}
+.home-banner :deep(.banner-date),
+.banner-modal :deep(.banner-date) {
+  background: #fff3b0;
+  color: #6b4e00;
+  font-weight: 700;
+  padding: 0 3px;
+  border-radius: 3px;
 }
 .modal-overlay {
   position: fixed;

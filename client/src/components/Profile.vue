@@ -33,7 +33,7 @@ const gender = ref('')
 const phone = ref('')
 const address = ref('')
 const district = ref('')
-const membershipType = ref('General')
+const membershipType = ref(auth.isSuperAdmin ? 'Super Admin' : 'General')
 const emergencyName = ref('')
 const emergencyPhone = ref('')
 const consent = ref(false)
@@ -76,7 +76,7 @@ async function loadMember(): Promise<void> {
       phone.value = member.value.phone
       address.value = member.value.address ?? ''
       district.value = member.value.district ?? ''
-      membershipType.value = capitaliseMembership(member.value.membershipType)
+      membershipType.value = auth.isSuperAdmin ? 'Super Admin' : capitaliseMembership(member.value.membershipType)
       emergencyName.value = member.value.emergencyName ?? ''
       emergencyPhone.value = member.value.emergencyPhone ?? ''
       consent.value = true
@@ -137,7 +137,7 @@ async function save(): Promise<void> {
       email: user.value.email,
       address: address.value.trim() || undefined,
       district: district.value.trim() || undefined,
-      membershipType: capitaliseMembership(membershipType.value),
+      membershipType: auth.isSuperAdmin ? 'Super Admin' : capitaliseMembership(membershipType.value),
       emergencyName: emergencyName.value.trim() || undefined,
       emergencyPhone: emergencyPhone.value.trim() || undefined,
       consent: true,

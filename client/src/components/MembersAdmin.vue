@@ -151,7 +151,6 @@ const date = (value: string): string => new Date(value).toLocaleDateString()
                   <div class="name-text">
                     <strong>{{ m.fullName }}</strong>
                     <span class="sub" v-if="m.gender">{{ m.gender }}</span>
-                <span class="sub" v-if="m.reviewNote">“{{ m.reviewNote }}” — {{ m.reviewedBy }} on {{ date(m.reviewedAt!) }}</span>
                   </div>
                 </div>
               </td>

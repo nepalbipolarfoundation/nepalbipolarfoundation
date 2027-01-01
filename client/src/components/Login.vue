@@ -8,6 +8,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import { text } from '../i18n'
 
 const auth = useAuthStore()
 
@@ -23,7 +24,7 @@ async function submit(): Promise<void> {
   try {
     sent.value = await auth.requestSignInLink(email.value.trim().toLowerCase())
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'The link could not be sent. Please try again.'
+    error.value = e instanceof Error ? e.message : text.value.login.failed
   } finally {
     loading.value = false
   }
@@ -32,20 +33,20 @@ async function submit(): Promise<void> {
 
 <template>
   <div class="card">
-    <h2>Log in</h2>
+    <h2>{{ text.login.title }}</h2>
 
     <form @submit.prevent="submit">
-      <label for="email">Email</label>
-      <input id="email" v-model.trim="email" type="email" placeholder="you@example.com" required />
+      <label for="email">{{ text.login.email }}</label>
+      <input id="email" v-model.trim="email" type="email" :placeholder="text.login.placeholder" required />
 
       <p class="error">{{ error || auth.linkError }}</p>
       <p v-if="sent" class="sent">{{ sent }}</p>
 
       <button type="submit" :disabled="loading">
-        {{ loading ? 'Sending...' : 'Email me a sign-in link' }}
+        {{ loading ? text.login.sending : text.login.button }}
       </button>
     </form>
-    <p class="hint">New here? Entering your email creates your member account and emails you a sign-in link.</p>
+    <p class="hint">{{ text.login.hint }}</p>
   </div>
 </template>
 

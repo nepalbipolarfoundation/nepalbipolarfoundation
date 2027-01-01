@@ -1,43 +1,39 @@
 <!-- ============================================================
   App.vue — The root component. It is the "page switcher".
-  It decides which screen to show based on login state:
 
-    not logged in → the home page (banner hero, about/event
-                    sections, member login)
-    logged in     → Dashboard (Members for a super admin, Profile)
+  Not logged in → the public website: top menu, home banner,
+                  welcome block with the login card, about,
+                  programs, events, news and contact — in English
+                  or Nepali.
+  Logged in     → Dashboard (Members for a super admin, Profile).
 
   Who is logged in is stored in the Pinia auth store
-  (stores/auth.ts), so App.vue simply reads `auth.user`:
-
-    - When it is null, the home page is shown.
-    - The moment it is filled in, the Dashboard appears.
-
-  Because the store is reactive, no events are needed to move
-  between these screens — they react to the store automatically.
-  ============================================================ -->
+  (stores/auth.ts), so App.vue simply reads `auth.user`.
+============================================================ -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useAuthStore } from "./stores/auth";
 import feathers, { SERVER_URL, type Banner, type Post } from "./feathers";
 import { sanitizeRichText } from "./richtext";
+import { formatDate, language, setLanguage, text } from "./i18n";
 import Login from "./components/Login.vue";
 import Dashboard from "./components/Dashboard.vue";
 
 // One source of truth for the whole auth state.
 const auth = useAuthStore();
 
+// Mobile menu open or closed.
+const menuOpen = ref(false);
+function closeMenu(): void {
+  menuOpen.value = false;
+}
+
 // ---- Members joined so far (home page banner) ----
 // Public approved-members count; hidden if it cannot be loaded.
 const memberCount = ref<number | null>(null);
-const todayLabel = new Date().toLocaleDateString("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+const todayLabel = computed(() => formatDate(new Date()));
 const memberCountLabel = computed(() =>
-  memberCount.value === null
-    ? ""
-    : `${memberCount.value} ${memberCount.value === 1 ? "member has" : "members have"} joined so far (as of ${todayLabel})`,
+  memberCount.value === null ? "" : text.value.membersJoined(memberCount.value, todayLabel.value),
 );
 
 async function loadMemberCount(): Promise<void> {
@@ -100,8 +96,8 @@ const bannerVisible = computed(
 );
 // A long message is clipped with a "See more" button to expand it.
 const bannerLong = computed(() => {
-  const text = banner.value?.message ?? "";
-  return text.length > 260 || text.split("\n").length > 4;
+  const body = banner.value?.message ?? "";
+  return body.length > 260 || body.split("\n").length > 4;
 });
 
 // Dates written in a banner ("March 30, 2027", "30 March", "30/03/2027",
@@ -119,8 +115,8 @@ const DATE_PATTERN = new RegExp(
   "gi",
 );
 
-function highlightBannerText(text: string): string {
-  const escaped = text
+function highlightBannerText(value: string): string {
+  const escaped = value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -138,8 +134,7 @@ async function loadBanner(): Promise<void> {
   }
 }
 
-const postDate = (value: string): string =>
-  new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const postDate = (value: string): string => formatDate(value);
 
 // ---- On app start ----
 // A link from the email carries ?signin=<token>: trade it for a session,
@@ -163,10 +158,57 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 <template>
   <div id="top">
-    <!-- Not logged in: the home page -->
+    <!-- Not logged in: the public website -->
     <div v-if="!auth.isAuthenticated" class="page">
+      <!-- Top menu: brand, main links and language switch -->
+      <header class="topbar">
+        <div class="topbar-inner">
+          <a class="brand" href="#home" @click="closeMenu">
+            <span class="brand-mark" aria-hidden="true">+</span>
+            <span class="brand-name">{{ text.brand }}</span>
+          </a>
+
+          <button
+            type="button"
+            class="menu-toggle"
+            :aria-expanded="menuOpen"
+            :aria-label="text.menu"
+            @click="menuOpen = !menuOpen"
+          >
+            <span></span><span></span><span></span>
+          </button>
+
+          <nav class="main-nav" :class="{ open: menuOpen }" :aria-label="text.menu">
+            <a href="#home" @click="closeMenu">{{ text.nav.home }}</a>
+            <a href="#about" @click="closeMenu">{{ text.nav.about }}</a>
+            <a href="#programs" @click="closeMenu">{{ text.nav.programs }}</a>
+            <a href="#event" @click="closeMenu">{{ text.nav.event }}</a>
+            <a href="#news" @click="closeMenu">{{ text.nav.news }}</a>
+            <a href="#contact" @click="closeMenu">{{ text.nav.contact }}</a>
+            <div class="lang-switch" role="group" aria-label="Language">
+              <button
+                type="button"
+                :class="{ active: language === 'en' }"
+                :aria-pressed="language === 'en'"
+                @click="setLanguage('en')"
+              >
+                {{ text.langEn }}
+              </button>
+              <button
+                type="button"
+                :class="{ active: language === 'ne' }"
+                :aria-pressed="language === 'ne'"
+                @click="setLanguage('ne')"
+              >
+                {{ text.langNe }}
+              </button>
+            </div>
+          </nav>
+        </div>
+      </header>
+
       <!-- The banner at its natural ratio, so the whole image shows -->
-      <header class="hero" aria-label="Nepal Bipolar Foundation banner"></header>
+      <header id="home" class="hero" :aria-label="text.brand"></header>
 
       <!-- Full banner in a modal when See more is clicked -->
       <div
@@ -174,11 +216,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
         class="modal-overlay"
         role="dialog"
         aria-modal="true"
-        aria-label="Banner details"
+        :aria-label="text.bannerDetails"
         @click.self="closeBannerModal"
       >
         <div class="banner-modal">
-          <button type="button" class="modal-close" aria-label="Close" @click="closeBannerModal">
+          <button type="button" class="modal-close" :aria-label="text.close" @click="closeBannerModal">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
             </svg>
@@ -191,9 +233,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
       <main class="container">
         <div class="welcome">
           <div class="welcome-text">
-            <h1>Supporting people living with bipolar disorder in Nepal.</h1>
+            <h1>{{ text.tagline }}</h1>
             <p class="welcome-email">
-              Email:
+              {{ text.emailLabel }}
               <a href="mailto:nepal.bipolar.foundation@gmail.com">nepal.bipolar.foundation@gmail.com</a>
             </p>
             <span class="member-count" v-if="memberCountLabel">
@@ -212,7 +254,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
                 class="see-more"
                 @click="bannerModalOpen = true"
               >
-                See more
+                {{ text.seeMore }}
               </button>
             </div>
           </div>
@@ -220,82 +262,130 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
             <Login />
           </div>
         </div>
-        <section class="card intro">
-          <p>
-            <strong class="hl-red">Bipolar disorder</strong>, also known as manic depression, is a mental
-            <strong class="hl-green">disorder</strong> that causes periods of depression and periods of elevated
-            mood. The elevated mood is significant and is known as mania or hypomania, depending on its
-            severity, or whether symptoms of psychosis are present.
+
+        <!-- About -->
+        <section id="about" class="card intro about">
+          <div class="section-head">
+            <span class="section-tag">{{ text.nav.about }}</span>
+            <h2>{{ text.about.heading }}</h2>
+          </div>
+          <p class="lead">
+            <strong class="hl-red">{{ text.about.heading }}</strong> —
+            {{ text.about.lead }}
           </p>
+          <p class="about-quote">
+            <strong class="hl-green">{{ text.about.missionTitle }}:</strong>
+            {{ text.about.mission }}
+          </p>
+          <div class="pillar-grid">
+            <div class="pillar" v-for="pillar in text.about.pillars" :key="pillar.title">
+              <h3>{{ pillar.title }}</h3>
+              <p>{{ pillar.text }}</p>
+            </div>
+          </div>
+          <p>{{ text.about.p2 }}</p>
         </section>
 
-        <section class="card event">
+        <!-- Programs -->
+        <section id="programs" class="section">
+          <div class="posts-head">
+            <h2>{{ text.programs.heading }}</h2>
+            <span class="posts-sub">{{ text.programs.sub }}</span>
+          </div>
+          <div class="program-grid">
+            <article class="card program-card" v-for="item in text.programs.items" :key="item.title">
+              <h3>{{ item.title }}</h3>
+              <p>{{ item.text }}</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- Event -->
+        <section id="event" class="card event">
           <div class="event-head">
-            <span class="event-date">March 30</span>
-            <h2>World Bipolar Day Event</h2>
+            <span class="event-date">{{ text.event.date }}</span>
+            <h2>{{ text.event.title }}</h2>
           </div>
           <p class="event-overview">
-            <strong>Event Overview</strong><br />
-            An annual community wellness drive held every March 30 to raise awareness, offer early diagnosis,
-            and support individuals with bipolar disorder, OCD, and other mental health conditions.
+            <strong>{{ text.event.overviewTitle }}</strong><br />
+            {{ text.event.overview }}
           </p>
           <div class="two-col">
             <div>
-              <h3>Key Activities</h3>
+              <h3>{{ text.event.activitiesTitle }}</h3>
               <ul class="check-list">
-                <li>
-                  <strong>Free Diagnostic Screening:</strong> Professional mental health consultations and
-                  check-ups for individuals seeking diagnosis or evaluation.
-                </li>
-                <li>
-                  <strong>Free Medicine Distribution:</strong> A complimentary 1-month supply of prescribed
-                  psychiatric medication for qualified participants.
+                <li v-for="item in text.event.activities" :key="item.title">
+                  <strong>{{ item.title }}</strong> {{ item.text }}
                 </li>
               </ul>
             </div>
             <div>
-              <h3>Event Goals</h3>
+              <h3>{{ text.event.goalsTitle }}</h3>
               <ul class="check-list">
-                <li>
-                  <strong>Break Stigma:</strong> Promote open discussion around mental health conditions.
-                </li>
-                <li>
-                  <strong>Increase Access:</strong> Provide free medical care and immediate relief to
-                  underserved individuals.
-                </li>
-                <li>
-                  <strong>Ensure Continuity:</strong> Connect patients with long-term care resources after the
-                  initial event.
+                <li v-for="item in text.event.goals" :key="item.title">
+                  <strong>{{ item.title }}</strong> {{ item.text }}
                 </li>
               </ul>
             </div>
           </div>
         </section>
 
-        <section class="posts-section" v-if="posts.length">
+        <!-- News -->
+        <section id="news" class="posts-section">
           <div class="posts-head">
-            <h2>News &amp; posts</h2>
-            <span class="posts-sub">From the foundation</span>
+            <h2>{{ text.news.heading }}</h2>
+            <span class="posts-sub">{{ text.news.sub }}</span>
           </div>
-          <div class="post-grid">
+          <p class="empty-news" v-if="!posts.length">{{ text.news.empty }}</p>
+          <div class="post-grid" v-if="posts.length">
             <article class="card post-card" v-for="p in posts" :key="p._id">
               <p class="post-meta">
-                {{ postDate(p.createdAt) }}<span v-if="p.authorName"> · by {{ p.authorName }}</span>
+                {{ postDate(p.createdAt) }}<span v-if="p.authorName"> — {{ text.news.by }} {{ p.authorName }}</span>
               </p>
               <h3>{{ p.title }}</h3>
               <div class="post-body" v-html="sanitizeRichText(p.body)"></div>
             </article>
           </div>
-          <nav class="posts-pager" v-if="postsTotalPages > 1" aria-label="Posts pages">
-            <button :disabled="postsPage === 1" @click="goPostsPage(postsPage - 1)">‹ Previous</button>
-            <span>Page {{ postsPage }} of {{ postsTotalPages }}</span>
-            <button :disabled="postsPage === postsTotalPages" @click="goPostsPage(postsPage + 1)">Next ›</button>
+          <nav class="posts-pager" v-if="postsTotalPages > 1" :aria-label="text.news.heading">
+            <button :disabled="postsPage === 1" @click="goPostsPage(postsPage - 1)">
+              ← {{ text.news.prev }}
+            </button>
+            <span>{{ text.news.pageOf(postsPage, postsTotalPages) }}</span>
+            <button :disabled="postsPage === postsTotalPages" @click="goPostsPage(postsPage + 1)">
+              {{ text.news.next }} →
+            </button>
           </nav>
         </section>
 
+        <!-- Contact -->
+        <section id="contact" class="contact-section">
+          <div class="section-head">
+            <span class="section-tag">{{ text.nav.contact }}</span>
+            <h2>{{ text.contact.heading }}</h2>
+          </div>
+          <p class="contact-lead">{{ text.contact.text }}</p>
+          <div class="contact-grid">
+            <div class="card contact-card">
+              <h3>{{ text.contact.emailTitle }}</h3>
+              <p>
+                <a href="mailto:nepal.bipolar.foundation@gmail.com">nepal.bipolar.foundation@gmail.com</a>
+              </p>
+            </div>
+            <div class="card contact-card">
+              <h3>{{ text.contact.locationTitle }}</h3>
+              <p>{{ text.contact.location }}</p>
+            </div>
+            <div class="card contact-card">
+              <h3>{{ text.contact.volunteerTitle }}</h3>
+              <p>{{ text.contact.volunteer }}</p>
+            </div>
+          </div>
+        </section>
+
         <footer class="site-footer">
-          <p><strong>Nepal Bipolar Foundation</strong> · Awareness. Support. Hope.</p>
+          <p><strong>{{ text.brand }}</strong> — {{ text.footer.tagline }}</p>
           <p><a href="mailto:nepal.bipolar.foundation@gmail.com">nepal.bipolar.foundation@gmail.com</a></p>
+          <p class="footer-copy">© {{ new Date().getFullYear() }} {{ text.footer.rights }}</p>
         </footer>
       </main>
     </div>
@@ -312,6 +402,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 }
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 84px;
 }
 body {
   font-family:
@@ -330,6 +421,114 @@ body {
 <style scoped>
 .page {
   width: 100%;
+}
+
+/* ---------- Top menu ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid #dcebe0;
+  box-shadow: 0 2px 12px rgba(23, 61, 36, 0.06);
+  backdrop-filter: blur(8px);
+}
+.topbar-inner {
+  width: min(1120px, calc(100% - 2rem));
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 68px;
+  position: relative;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-decoration: none;
+  color: #173d24;
+  font-weight: 800;
+  font-size: 1.02rem;
+  letter-spacing: 0.01em;
+  flex-shrink: 0;
+}
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #1d7a3a;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1;
+  padding-bottom: 2px;
+}
+.main-nav {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.main-nav > a {
+  position: relative;
+  padding: 0.45rem 0.7rem;
+  color: #2f4034;
+  text-decoration: none;
+  font-size: 0.93rem;
+  font-weight: 600;
+  border-radius: 8px;
+  transition: background 0.15s, color 0.15s;
+}
+.main-nav > a:hover {
+  background: #e8f3ec;
+  color: #1d7a3a;
+}
+.lang-switch {
+  display: inline-flex;
+  margin-left: 0.5rem;
+  padding: 3px;
+  border-radius: 999px;
+  background: #eef4ef;
+  border: 1px solid #d6e6da;
+}
+.lang-switch button {
+  border: none;
+  background: none;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #5a6c60;
+  cursor: pointer;
+}
+.lang-switch button.active {
+  background: #1d7a3a;
+  color: #fff;
+}
+.menu-toggle {
+  display: none;
+  margin-left: auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border: 1px solid #d6e6da;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+.menu-toggle span {
+  display: block;
+  height: 2px;
+  width: 100%;
+  background: #1d7a3a;
+  border-radius: 2px;
 }
 
 /* ---------- Hero: the banner at its natural ratio (3768×1126),
@@ -514,13 +713,95 @@ body {
   padding: 1.8rem 2rem;
   box-shadow: 0 8px 24px rgba(23, 61, 36, 0.06);
 }
-.intro p {
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+.section-head {
+  margin-bottom: 0.8rem;
+}
+.section-tag {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  background: #e8f3ec;
+  color: #1d7a3a;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.section-head h2 {
+  margin: 0.45rem 0 0;
+  font-size: 1.55rem;
+  color: #173d24;
+}
+
+/* About */
+.intro .lead {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+  color: #3c4c41;
+}
+.about-quote {
+  margin: 0 0 1.3rem;
+  padding: 1rem 1.2rem;
+  border-radius: 12px;
+  background: #f2f8f4;
+  border-left: 5px solid #1d7a3a;
+  color: #2f4034;
+}
+.pillar-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.3rem;
+}
+.pillar {
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  border: 1px solid #e3ece5;
+  background: #fbfdfb;
+}
+.pillar h3 {
+  margin: 0 0 0.3rem;
+  color: #1d7a3a;
+  font-size: 1rem;
+}
+.pillar p {
   margin: 0;
-  font-size: 1.06rem;
+  font-size: 0.9rem;
+  color: #4a5a4f;
+}
+.intro > p:last-child {
+  margin: 0;
+  color: #3c4c41;
 }
 .hl-red { color: #b30d28; }
 .hl-green { color: #1d7a3a; }
 
+/* Programs */
+.program-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+.program-card {
+  padding: 1.3rem 1.4rem;
+}
+.program-card h3 {
+  margin: 0 0 0.45rem;
+  color: #173d24;
+  font-size: 1.05rem;
+}
+.program-card p {
+  margin: 0;
+  color: #4a5a4f;
+  font-size: 0.92rem;
+}
+
+/* Event */
 .event-head {
   display: flex;
   align-items: center;
@@ -609,6 +890,14 @@ body {
   color: #6b7a70;
   font-size: 0.92rem;
 }
+.empty-news {
+  margin: 0;
+  padding: 1.2rem 1.4rem;
+  border-radius: 12px;
+  border: 1px dashed #cfe3d2;
+  color: #6b7a70;
+  background: #fbfdfb;
+}
 .post-grid {
   display: flex;
   flex-direction: column;
@@ -661,19 +950,101 @@ body {
   cursor: not-allowed;
 }
 
+/* Contact */
+.contact-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.contact-lead {
+  margin: 0 0 0.8rem;
+  color: #3c4c41;
+  max-width: 760px;
+}
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+.contact-card {
+  padding: 1.3rem 1.4rem;
+}
+.contact-card h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #1d7a3a;
+}
+.contact-card p {
+  margin: 0;
+  color: #3c4c41;
+  overflow-wrap: anywhere;
+}
+.contact-card a {
+  color: #14509c;
+  font-weight: 600;
+  text-decoration: none;
+}
+.contact-card a:hover {
+  text-decoration: underline;
+}
+
 /* ---------- Footer ---------- */
 .site-footer {
   text-align: center;
   color: #6b7a70;
   font-size: 0.9rem;
   padding: 0.5rem 0 1rem;
+  border-top: 1px solid #dcebe0;
+  margin-top: 0.5rem;
+  padding-top: 1.4rem;
 }
 .site-footer p { margin: 0.2rem 0; }
 .site-footer a { color: #14509c; text-decoration: none; }
 .site-footer a:hover { text-decoration: underline; }
+.footer-copy {
+  font-size: 0.82rem;
+  color: #8a988f;
+}
 
 /* ---------- Small screens ---------- */
+@media (max-width: 900px) {
+  .pillar-grid,
+  .program-grid,
+  .contact-grid {
+    grid-template-columns: 1fr;
+  }
+}
 @media (max-width: 820px) {
+  .menu-toggle {
+    display: inline-flex;
+  }
+  .main-nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.15rem;
+    padding: 0.7rem;
+    background: #fff;
+    border: 1px solid #dcebe0;
+    border-radius: 0 0 14px 14px;
+    box-shadow: 0 12px 28px rgba(23, 61, 36, 0.14);
+  }
+  .main-nav.open {
+    display: flex;
+  }
+  .main-nav > a {
+    padding: 0.65rem 0.8rem;
+  }
+  .lang-switch {
+    margin: 0.5rem 0.3rem 0.2rem;
+    align-self: flex-start;
+  }
   /* The banner stays at its natural ratio at every width */
   .welcome { grid-template-columns: 1fr; padding-top: 1.4rem; }
   .login-float { margin-top: 0; max-width: 520px; width: 100%; }

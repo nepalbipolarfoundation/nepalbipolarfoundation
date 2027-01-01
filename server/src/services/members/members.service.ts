@@ -216,6 +216,8 @@ const members = {
     }
 
     const now = new Date().toISOString()
+    // A super admin's own profile needs no approval.
+    const status: MemberStatus = isSuperAdmin(params.user) ? 'approved' : 'pending'
     const member: Member = {
       id: randomUUID(),
       fullName: data.fullName.trim().slice(0, 120),
@@ -230,7 +232,7 @@ const members = {
       emergencyPhone: optional(data.emergencyPhone, 30),
       joinedAt: now,
       consentAt: now,
-      status: 'pending',
+      status,
       reviewedAt: null,
       reviewedBy: null,
       reviewNote: null,
@@ -241,11 +243,11 @@ const members = {
     await turso().execute({
       sql: `INSERT INTO members (id, full_name, date_of_birth, gender, phone, email, address, district,
               membership_type, emergency_name, emergency_phone, joined_at, consent_at, status, user_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         member.id, member.fullName, member.dateOfBirth, member.gender, member.phone, member.email,
         member.address, member.district, member.membershipType, member.emergencyName,
-        member.emergencyPhone, member.joinedAt, member.consentAt, member.userId,
+        member.emergencyPhone, member.joinedAt, member.consentAt, status, member.userId,
       ],
     })
     // Read back so the response carries the account's photo too.

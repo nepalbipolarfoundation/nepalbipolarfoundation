@@ -56,7 +56,13 @@ async function loadMember(): Promise<void> {
   loading.value = true
   loadError.value = ''
   try {
-    const own = await feathers.service('members').find()
+    const all = await feathers.service('members').find()
+    // A super admin gets every member from the API, so pick the row
+    // that belongs to their own account instead of the first one.
+    const email = (user.value.email || '').trim().toLowerCase()
+    const own = all.filter(
+      (m) => m.userId === user.value._id || (!!email && (m.email || '').toLowerCase() === email),
+    )
     member.value = own[0] ?? null
     if (member.value) {
       fullName.value = member.value.fullName
@@ -116,7 +122,7 @@ async function save(): Promise<void> {
     if (!fullName.value.trim()) throw new Error('Full name is required.')
     if (!dateOfBirth.value) throw new Error('Enter your date of birth.')
     if (!phone.value.trim()) throw new Error('Phone number is required.')
-    if (!member.value && !consent.value) throw new Error('Agree to the data policy to submit.')
+    if (!member.value && !auth.isSuperAdmin && !consent.value) throw new Error('Agree to the data policy to submit.')
 
     const details = {
       fullName: fullName.value.trim(),
@@ -152,9 +158,11 @@ async function save(): Promise<void> {
       auth.updateUser(updated)
     }
 
-    message.value = member.value.status === 'pending'
-      ? 'Saved. A super admin will review your details.'
-      : 'Profile saved.'
+    message.value = auth.isSuperAdmin
+      ? 'Profile saved.'
+      : member.value.status === 'pending'
+        ? 'Saved. A super admin will review your details.'
+        : 'Profile saved.'
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Could not save changes.'
   } finally {
@@ -183,6 +191,7 @@ async function logout(): Promise<void> {
 
     <template v-else>
       <!-- Approval status and the super admin's feedback -->
+      <template v-if="!auth.isSuperAdmin">
       <div class="banner pending" v-if="member?.status === 'pending'">
         Waiting for a super admin to approve your details. You can keep editing until then.
       </div>
@@ -194,6 +203,7 @@ async function logout(): Promise<void> {
       <div class="banner none" v-else>
         Complete your details and submit them — a super admin will approve them, or tell you what to fix.
       </div>
+      </template>
 
       <label for="full-name">Full name *</label>
       <input id="full-name" v-model.trim="fullName" type="text" required />
@@ -232,11 +242,10 @@ async function logout(): Promise<void> {
       <label for="emergency-phone">Emergency contact phone</label>
       <input id="emergency-phone" v-model.trim="emergencyPhone" type="tel" />
 
-      <label class="consent" v-if="!member">
+      <label class="consent" v-if="!member && !auth.isSuperAdmin">
         <input type="checkbox" v-model="consent" />
         I agree to the foundation holding these details for my membership.
       </label>
-      <p class="hint" v-else>You agreed to the data policy on {{ new Date(member.consentAt).toLocaleDateString() }}.</p>
     </template>
 
     <p class="error" v-if="error">{{ error }}</p>

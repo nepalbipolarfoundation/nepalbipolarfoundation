@@ -105,8 +105,7 @@ async function uploadImage(): Promise<string> {
 const buttonLabel = computed((): string => {
   if (saving.value) return 'Saving...'
   if (!member.value) return 'Submit for approval'
-  if (member.value.status === 'pending') return 'Save changes'
-  return 'Save & request approval again'
+  return 'Save'
 })
 
 async function save(): Promise<void> {
@@ -186,9 +185,6 @@ async function logout(): Promise<void> {
       <!-- Approval status and the super admin's feedback -->
       <div class="banner pending" v-if="member?.status === 'pending'">
         Waiting for a super admin to approve your details. You can keep editing until then.
-      </div>
-      <div class="banner approved" v-else-if="member?.status === 'approved'">
-        Your membership details are approved. Saving a change sends them back to a super admin for approval again.
       </div>
       <div class="banner rejected" v-else-if="member?.status === 'rejected'">
         <strong>A super admin asked for a change:</strong>

@@ -261,7 +261,9 @@ const members = {
     const user = params.user
 
     // ---- Super admin: the one approve/reject decision, nothing else ----
-    if (isSuperAdmin(user)) {
+    // A super admin editing their own profile (no decision, owns it)
+    // is handled by the member branch below.
+    if (isSuperAdmin(user) && (data?.status !== undefined || !owns(current, user))) {
       const status = data?.status
       if (status !== 'approved' && status !== 'rejected') {
         throw new BadRequest('status must be approved or rejected.', { errors: { status: 'status must be approved or rejected.' } })
@@ -312,7 +314,8 @@ const members = {
     // Editing an approved or rejected profile sends it back to the
     // super admin as a fresh pending request; the old decision (and
     // its feedback) is cleared because the member has addressed it.
-    const resubmitting = current.status !== 'pending'
+    // A super admin's own profile is not sent back for approval.
+    const resubmitting = current.status !== 'pending' && !isSuperAdmin(user)
     await turso().execute({
       sql: `UPDATE members SET full_name = ?, date_of_birth = ?, gender = ?, phone = ?, address = ?,
               district = ?, membership_type = ?, emergency_name = ?, emergency_phone = ?,

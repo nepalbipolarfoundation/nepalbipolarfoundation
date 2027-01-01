@@ -434,7 +434,7 @@ body {
   backdrop-filter: blur(8px);
 }
 .topbar-inner {
-  width: min(1120px, calc(100% - 2rem));
+  width: min(1320px, calc(100% - 2.5rem));
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -697,7 +697,7 @@ body {
 
 /* ---------- Content ---------- */
 .container {
-  width: min(1120px, calc(100% - 2rem));
+  width: min(1320px, calc(100% - 2.5rem));
   margin: 0 auto;
   position: relative;
   z-index: 1;
@@ -1008,15 +1008,17 @@ body {
   color: #8a988f;
 }
 
-/* ---------- Small screens ---------- */
-@media (max-width: 900px) {
-  .pillar-grid,
-  .program-grid,
-  .contact-grid {
-    grid-template-columns: 1fr;
+/* ---------- Responsive ---------- */
+@media (max-width: 1080px) {
+  .program-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .main-nav > a {
+    padding: 0.45rem 0.5rem;
+    font-size: 0.88rem;
   }
 }
-@media (max-width: 820px) {
+@media (max-width: 960px) {
   .menu-toggle {
     display: inline-flex;
   }
@@ -1045,11 +1047,102 @@ body {
     margin: 0.5rem 0.3rem 0.2rem;
     align-self: flex-start;
   }
-  /* The banner stays at its natural ratio at every width */
-  .welcome { grid-template-columns: 1fr; padding-top: 1.4rem; }
-  .login-float { margin-top: 0; max-width: 520px; width: 100%; }
-  .card { padding: 1.4rem 1.3rem; }
-  .two-col { grid-template-columns: 1fr; }
-  .event-head h2 { font-size: 1.3rem; }
+  .pillar-grid,
+  .contact-grid {
+    grid-template-columns: 1fr;
+  }
+  .welcome {
+    grid-template-columns: 1fr;
+    gap: 1.4rem;
+    padding-top: 1.4rem;
+  }
+  .login-float {
+    margin-top: 0;
+    max-width: 560px;
+    width: 100%;
+  }
+  .card {
+    padding: 1.4rem 1.3rem;
+    border-radius: 14px;
+  }
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+  .event-head h2 {
+    font-size: 1.3rem;
+  }
+}
+@media (max-width: 680px) {
+  .topbar-inner {
+    width: calc(100% - 1.5rem);
+    min-height: 60px;
+  }
+  .brand {
+    font-size: 0.94rem;
+    gap: 0.45rem;
+  }
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    font-size: 1.15rem;
+  }
+  .container {
+    width: calc(100% - 1.5rem);
+    gap: 1.1rem;
+    padding-bottom: 1.5rem;
+  }
+  .program-grid {
+    grid-template-columns: 1fr;
+  }
+  .welcome-text h1 {
+    font-size: 1.35rem;
+  }
+  .section-head h2,
+  .posts-head h2,
+  .event-head h2 {
+    font-size: 1.25rem;
+  }
+  .card {
+    padding: 1.15rem 1rem;
+  }
+  .program-card,
+  .contact-card {
+    padding: 1.05rem 1rem;
+  }
+  .post-card h3 {
+    font-size: 1.1rem;
+  }
+  .posts-pager {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .posts-pager button {
+    padding: 0.45rem 0.85rem;
+    font-size: 0.85rem;
+  }
+  .banner-modal {
+    padding: 1.3rem 1.15rem;
+    max-height: 88vh;
+  }
+  .event-date {
+    font-size: 0.78rem;
+    padding: 0.25rem 0.75rem;
+  }
+  .member-count {
+    font-size: 0.78rem;
+    padding: 0.3rem 0.65rem;
+  }
+}
+@media (max-width: 420px) {
+  .brand-name {
+    font-size: 0.86rem;
+  }
+  .lang-switch {
+    width: 100%;
+    justify-content: center;
+  }
+  .lang-switch button {
+    flex: 1;
+  }
 }
 </style>

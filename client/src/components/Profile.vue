@@ -141,8 +141,10 @@ async function save(): Promise<void> {
     // Membership details: create the application the first time,
     // after that patch it — a decided profile goes back to pending
     // for the super admin to approve again.
+    // A super admin's own profile is saved as is, never sent for approval.
+    const payload = auth.isSuperAdmin ? details : { ...details, resubmit: true }
     member.value = member.value
-      ? await feathers.service('members').patch(member.value.id, { ...details, resubmit: true })
+      ? await feathers.service('members').patch(member.value.id, payload)
       : await feathers.service('members').create(details)
 
     // Photo and account name are ordinary profile settings.

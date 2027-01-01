@@ -316,8 +316,13 @@ const members = {
     // Editing an approved or rejected profile sends it back to the
     // super admin as a fresh pending request; the old decision (and
     // its feedback) is cleared because the member has addressed it.
-    // A super admin's own profile is not sent back for approval.
+    // A super admin's own profile is never sent for approval.
     const resubmitting = current.status !== 'pending' && !isSuperAdmin(user)
+    const nextStatus = isSuperAdmin(user)
+      ? 'approved'
+      : resubmitting || data.resubmit === true
+        ? 'pending'
+        : current.status
     await turso().execute({
       sql: `UPDATE members SET full_name = ?, date_of_birth = ?, gender = ?, phone = ?, address = ?,
               district = ?, membership_type = ?, emergency_name = ?, emergency_phone = ?,
@@ -337,7 +342,7 @@ const members = {
         optional(merged.emergencyName, 120),
         optional(merged.emergencyPhone, 30),
         userIdOf(user),
-        resubmitting || data.resubmit === true ? 'pending' : current.status,
+        nextStatus,
         resubmitting ? 1 : 0,
         resubmitting ? 1 : 0,
         resubmitting ? 1 : 0,

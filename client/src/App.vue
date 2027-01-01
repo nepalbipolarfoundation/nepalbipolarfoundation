@@ -276,7 +276,7 @@ body {
   display: grid;
   grid-template-columns: 1.15fr 0.85fr;
   gap: 2rem;
-  align-items: start;
+  align-items: stretch;
   padding-top: 1.8rem;
 }
 .welcome-text h1 {
@@ -302,6 +302,7 @@ body {
 /* No overlap: the banner image stays completely uncovered */
 .login-float {
   width: 100%;
+  display: flex;
 }
 .member-count {
   display: inline-flex;

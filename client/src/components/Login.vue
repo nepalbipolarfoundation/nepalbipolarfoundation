@@ -55,6 +55,10 @@ async function submit(): Promise<void> {
   border-radius: 12px;
   padding: 1.5rem;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 h2 { margin-top: 0; }
 label {
@@ -83,5 +87,5 @@ button {
 button:disabled { opacity: 0.6; cursor: not-allowed; }
 .error { color: #c62828; font-size: 0.85rem; min-height: 1.2em; margin: 0.5rem 0 0; }
 .sent { color: #2e7d32; font-size: 0.9rem; margin: 0.5rem 0 0; }
-.hint { color: #777; font-size: 0.85rem; text-align: center; margin: 0.8rem 0 0; }
+.hint { color: #777; font-size: 0.85rem; text-align: center; margin: auto 0 0; padding-top: 0.8rem; }
 </style>

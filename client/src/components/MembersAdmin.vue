@@ -145,9 +145,15 @@ const date = (value: string): string => new Date(value).toLocaleDateString()
               @click="open(m)"
             >
               <td>
-                <strong>{{ m.fullName }}</strong>
-                <span class="sub" v-if="m.gender">{{ m.gender }}</span>
+                <div class="name-cell">
+                  <img v-if="m.avatar" :src="m.avatar" :alt="`${m.fullName} profile photo`" class="avatar-sm" />
+                  <span v-else class="avatar-sm placeholder" aria-hidden="true">{{ initials(m.fullName) }}</span>
+                  <div class="name-text">
+                    <strong>{{ m.fullName }}</strong>
+                    <span class="sub" v-if="m.gender">{{ m.gender }}</span>
                 <span class="sub" v-if="m.reviewNote">“{{ m.reviewNote }}” — {{ m.reviewedBy }} on {{ date(m.reviewedAt!) }}</span>
+                  </div>
+                </div>
               </td>
               <td>{{ date(m.dateOfBirth) }}</td>
               <td>{{ m.phone }}</td>
@@ -255,6 +261,10 @@ tbody tr.clickable { cursor: pointer; }
 tbody tr.clickable:hover td { background: #f6faf6; }
 .view { color: #2e7d32; font-weight: 600; white-space: nowrap; }
 .sub { display: block; color: #888; font-size: 0.8rem; margin-top: 0.15rem; }
+.name-cell { display: flex; align-items: center; gap: 0.6rem; }
+.name-text { min-width: 0; }
+.avatar-sm { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.avatar-sm.placeholder { display: inline-flex; align-items: center; justify-content: center; background: #2e7d32; color: #fff; font-size: 0.8rem; font-weight: 700; }
 .badge { padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; text-transform: capitalize; }
 .badge.pending { background: #fff3e0; color: #e65100; }
 .badge.approved { background: #e8f5e9; color: #2e7d32; }

@@ -12,6 +12,8 @@
 import { computed, onMounted, ref } from 'vue'
 import feathers, { type Member } from '../feathers'
 import { useAuthStore } from '../stores/auth'
+import { isRichTextEmpty } from '../richtext'
+import RichTextEditor from './RichTextEditor.vue'
 
 const auth = useAuthStore()
 
@@ -62,7 +64,7 @@ function close(): void {
 async function decide(status: 'approved' | 'rejected'): Promise<void> {
   const member = selected.value
   if (!member || busyId.value) return
-  if (status === 'rejected' && !note.value.trim()) {
+  if (status === 'rejected' && isRichTextEmpty(note.value)) {
     error.value = 'Tell the applicant why the request is rejected.'
     return
   }
@@ -71,7 +73,7 @@ async function decide(status: 'approved' | 'rejected'): Promise<void> {
   try {
     await feathers.service('members').patch(member.id, {
       status,
-      reviewNote: note.value.trim() || null,
+      reviewNote: isRichTextEmpty(note.value) ? null : note.value,
     })
     message.value = status === 'approved' ? `${member.fullName} approved.` : `${member.fullName} rejected.`
     close()
@@ -200,11 +202,9 @@ const date = (value: string): string => new Date(value).toLocaleDateString()
         <template v-if="selected.status === 'pending'">
           <p class="sub">If all the details are OK, approve this request. Otherwise reject it and tell the member what to fix.</p>
           <label for="review-note">Feedback for the applicant (required to reject)</label>
-          <textarea
+          <RichTextEditor
             id="review-note"
-            v-model.trim="note"
-            rows="3"
-            maxlength="500"
+            v-model="note"
             placeholder="Why is this request rejected? (optional when approving)"
           />
           <p class="error" v-if="error">{{ error }}</p>
@@ -213,7 +213,7 @@ const date = (value: string): string => new Date(value).toLocaleDateString()
             <button
               type="button"
               class="danger"
-              :disabled="busyId === selected.id || !note"
+              :disabled="busyId === selected.id || isRichTextEmpty(note)"
               @click="decide('rejected')"
             >
               {{ busyId === selected.id ? 'Saving...' : 'Reject' }}

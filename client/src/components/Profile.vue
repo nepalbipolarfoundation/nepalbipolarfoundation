@@ -16,6 +16,7 @@
 import { ref, computed, onMounted } from 'vue'
 import feathers, { SERVER_URL, type Member, type User } from '../feathers'
 import { useAuthStore } from '../stores/auth'
+import { sanitizeRichText } from '../richtext'
 
 // The store holds the logged-in user; read it from there.
 const auth = useAuthStore()
@@ -199,7 +200,7 @@ async function logout(): Promise<void> {
       </div>
       <div class="banner rejected" v-else-if="member?.status === 'rejected'">
         <strong>A super admin asked for a change:</strong>
-        {{ member.reviewNote || 'No feedback was given.' }}
+        <div class="feedback" v-html="sanitizeRichText(member.reviewNote || 'No feedback was given.')"></div>
         Edit your details below and submit again.
       </div>
       <div class="banner none" v-else>
@@ -309,6 +310,10 @@ input:disabled { background: #f2f2f2; }
 .banner.pending { background: #fff3e0; color: #e65100; }
 .banner.approved { background: #e8f5e9; color: #2e7d32; }
 .banner.rejected { background: #fdecea; color: #c62828; }
+.feedback { margin: 0.35rem 0; }
+.feedback :deep(ul) { margin: 0.3rem 0; padding-left: 1.3rem; }
+.feedback :deep(ol) { margin: 0.3rem 0; padding-left: 1.3rem; }
+.feedback :deep(p) { margin: 0.3rem 0; }
 .hint { color: #777; font-size: 0.85rem; margin-top: 1rem; }
 button {
   width: 100%;

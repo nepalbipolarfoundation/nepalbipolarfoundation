@@ -8,6 +8,7 @@ import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import MembersAdmin from './MembersAdmin.vue'
 import PostsAdmin from './PostsAdmin.vue'
+import BannerAdmin from './BannerAdmin.vue'
 import Profile from './Profile.vue'
 
 // The store knows who is logged in.
@@ -16,7 +17,7 @@ const auth = useAuthStore()
 // Which sidebar menu item is currently open. A super admin lands on
 // Members (their only job); everyone else lands on their Profile.
 // There is no Users menu.
-const activeMenu = ref<'members' | 'posts' | 'profile'>(auth.isSuperAdmin ? 'members' : 'profile')
+const activeMenu = ref<'members' | 'posts' | 'banner' | 'profile'>(auth.isSuperAdmin ? 'members' : 'profile')
 
 async function logout(): Promise<void> {
   await auth.logout()
@@ -44,6 +45,14 @@ async function logout(): Promise<void> {
         >
           Posts
         </button>
+        <button
+          v-if="auth.isSuperAdmin"
+          class="banner"
+          :class="{ active: activeMenu === 'banner' }"
+          @click="activeMenu = 'banner'"
+        >
+          Banner
+        </button>
         <button class="profile"
           :class="{ active: activeMenu === 'profile' }"
           @click="activeMenu = 'profile'"
@@ -57,6 +66,7 @@ async function logout(): Promise<void> {
     <main class="content">
       <MembersAdmin v-if="auth.isSuperAdmin && activeMenu === 'members'" />
       <PostsAdmin v-else-if="auth.isSuperAdmin && activeMenu === 'posts'" />
+      <BannerAdmin v-else-if="auth.isSuperAdmin && activeMenu === 'banner'" />
       <Profile v-else />
     </main>
   </div>
@@ -152,6 +162,15 @@ tbody tr:last-child td {
   cursor: pointer;
 }
 .sidebar .posts {
+  padding: 0.6rem 0.8rem;
+  border: none;
+  border-radius: 8px;
+  background: #28c635;
+  color: #fff;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.sidebar .banner {
   padding: 0.6rem 0.8rem;
   border: none;
   border-radius: 8px;

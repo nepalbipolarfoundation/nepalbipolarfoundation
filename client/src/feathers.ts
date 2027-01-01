@@ -62,6 +62,16 @@ export interface Post {
   updatedAt: string
 }
 
+// The editable banner shown on the home page under the member count.
+export interface Banner {
+  _id: string
+  title: string
+  message: string
+  enabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 // Which services exist, and their typed methods. This is what makes
 // `feathers.service('users').create(...)` fully type-checked.
 export interface ServiceTypes {
@@ -93,6 +103,10 @@ export interface ServiceTypes {
     create(data: { title: string; body: string }): Promise<Post>
     patch(id: string, data: { title?: string; body?: string }): Promise<Post>
     remove(id: string): Promise<Post>
+  }
+  banners: {
+    find(): Promise<Banner[]>
+    patch(id: string, data: { title?: string; message?: string; enabled?: boolean }): Promise<Banner>
   }
   'sign-in-links': {
     create(data: { email: string }): Promise<{ message: string }>

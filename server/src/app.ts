@@ -32,6 +32,7 @@ import { userDetails } from './services/user-details/user-details.service.js' //
 import { membersService } from './services/members/members.service.js' // the /members service, in Turso
 import { signIn } from './services/sign-in/sign-in.service.js' // sign-in and sign-up by email link
 import { postsService } from './services/posts/posts.service.js' // news posts for the home page
+import { bannersService } from './services/banners/banners.service.js' // editable home page banner
 import { upload } from './upload.js' // the /upload route for profile images
 import type { Application, Configuration, ServiceTypes } from './types.js'
 
@@ -77,6 +78,9 @@ app.configure(signIn)
 
 // 7f) News posts: public reading, super-admin writing.
 app.configure(postsService)
+
+// 7g) The editable home page banner: public reading, super-admin editing.
+app.configure(bannersService)
 
 // 7c) Serve the built Vue client (used in production / Docker).
 //     In development the client runs on its own Vite server (port 5173),

@@ -24,6 +24,7 @@ export interface ServiceTypes {
   members: any
   'members/count': any
   posts: any
+  banners: any
   'sign-in-links': any
   'sign-in-tokens': any
   authentication: AuthenticationService

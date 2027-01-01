@@ -16,6 +16,8 @@ import { userDetailsTable } from './services/user-details/user-details.model.js'
 import { ensureMembersTable } from './services/members/members.service.js'
 import { signInLinksTable } from './services/sign-in/sign-in-links.model.js'
 import { postsTable } from './services/posts/posts.model.js'
+import { bannersTable } from './services/banners/banners.model.js'
+import { ensureBanner } from './services/banners/banners.service.js'
 
 // The port: $PORT when the host provides one (Render does), else
 // config/default.json (value: 3030 for local dev and Docker).
@@ -25,9 +27,10 @@ const port: number = Number(process.env.PORT) || app.get('port')
 async function start(): Promise<void> {
   try {
     // The tables in Turso (db_url and db_token in .env), created once if absent.
-    const tables: Table[] = [usersTable, userDetailsTable, signInLinksTable, postsTable]
+    const tables: Table[] = [usersTable, userDetailsTable, signInLinksTable, postsTable, bannersTable]
     for (const table of tables) await createTable(table)
     await ensureMembersTable()
+    await ensureBanner()
     console.log('Turso connected: users, user_details, sign_in_links and members tables ready')
 
     // app.listen() starts the HTTP server and wires up all Feathers

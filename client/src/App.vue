@@ -18,7 +18,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useAuthStore } from "./stores/auth";
-import feathers, { SERVER_URL, type Post } from "./feathers";
+import feathers, { SERVER_URL, type Banner, type Post } from "./feathers";
 import { sanitizeRichText } from "./richtext";
 import Login from "./components/Login.vue";
 import Dashboard from "./components/Dashboard.vue";
@@ -82,6 +82,24 @@ function goPostsPage(next: number): void {
   void loadPosts();
 }
 
+// ---- Home banner (super admin's Banner screen) ----
+const banner = ref<Banner | null>(null);
+const bannerVisible = computed(
+  () =>
+    !!banner.value &&
+    banner.value.enabled &&
+    (banner.value.title.trim().length > 0 || banner.value.message.trim().length > 0),
+);
+
+async function loadBanner(): Promise<void> {
+  try {
+    const rows = await feathers.service("banners").find();
+    banner.value = rows[0] ?? null;
+  } catch {
+    banner.value = null;
+  }
+}
+
 const postDate = (value: string): string =>
   new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -98,6 +116,7 @@ onMounted(async () => {
   await auth.restore();
   await loadMemberCount();
   await loadPosts();
+  await loadBanner();
 });
 </script>
 
@@ -119,6 +138,10 @@ onMounted(async () => {
             <span class="member-count" v-if="memberCountLabel">
               <span class="count-dot" aria-hidden="true"></span>{{ memberCountLabel }}
             </span>
+            <div class="home-banner" v-if="bannerVisible && banner">
+              <strong v-if="banner.title">{{ banner.title }}</strong>
+              <p v-if="banner.message">{{ banner.message }}</p>
+            </div>
           </div>
           <div class="login-float">
             <Login />
@@ -297,6 +320,25 @@ body {
   border-radius: 50%;
   background: #2e9e57;
   flex-shrink: 0;
+}
+.home-banner {
+  margin-top: 1rem;
+  padding: 1rem 1.2rem;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #dcebe0;
+  border-left: 6px solid #1d7a3a;
+  box-shadow: 0 4px 14px rgba(23, 61, 36, 0.06);
+}
+.home-banner strong {
+  display: block;
+  color: #173d24;
+  font-size: 1.05rem;
+}
+.home-banner p {
+  margin: 0.35rem 0 0;
+  color: #3c4c41;
+  white-space: pre-line;
 }
 
 /* ---------- Content ---------- */

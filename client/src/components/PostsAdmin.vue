@@ -101,39 +101,20 @@ async function save(): Promise<void> {
   }
 }
 
-// Checking a post asks for confirmation first; hiding one takes effect at once.
+// Tick or untick a post: both ask for confirmation before changing the home page.
 const confirmPost = ref<Post | null>(null)
+const confirmNext = ref(true)
 const confirming = ref(false)
 const confirmError = ref('')
 
 function toggleHome(post: Post, event: Event): void {
   const input = event.target as HTMLInputElement
   const next = input.checked
-  if (next) {
-    // Keep the box unticked until the confirmation is accepted.
-    input.checked = false
-    confirmPost.value = post
-    confirmError.value = ''
-    return
-  }
-  void setShowOnHome(post, false)
-}
-
-async function setShowOnHome(post: Post, next: boolean): Promise<void> {
-  busyId.value = post._id
-  error.value = ''
-  message.value = ''
-  try {
-    const updated = await feathers.service('posts').patch(post._id, { showOnHome: next })
-    post.showOnHome = updated.showOnHome
-    message.value = updated.showOnHome
-      ? `"${post.title}" will show on the home page.`
-      : `"${post.title}" is hidden from the home page.`
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not update the post.'
-  } finally {
-    busyId.value = null
-  }
+  // Keep the box as it was until the confirmation is accepted.
+  input.checked = post.showOnHome
+  confirmPost.value = post
+  confirmNext.value = next
+  confirmError.value = ''
 }
 
 function closeConfirm(): void {
@@ -145,12 +126,17 @@ function closeConfirm(): void {
 async function confirmShowOnHome(): Promise<void> {
   const post = confirmPost.value
   if (!post) return
+  const next = confirmNext.value
   confirming.value = true
   confirmError.value = ''
+  error.value = ''
+  message.value = ''
   try {
-    const updated = await feathers.service('posts').patch(post._id, { showOnHome: true })
+    const updated = await feathers.service('posts').patch(post._id, { showOnHome: next })
     post.showOnHome = updated.showOnHome
-    message.value = `"${post.title}" will show on the home page.`
+    message.value = updated.showOnHome
+      ? `"${post.title}" will show on the home page.`
+      : `"${post.title}" is hidden from the home page.`
     confirmPost.value = null
   } catch (e) {
     confirmError.value = e instanceof Error ? e.message : 'Could not update the post.'
@@ -239,18 +225,28 @@ const excerpt = (body: string): string => {
       </nav>
     </template>
 
-    <!-- Confirm showing a post on the home page -->
+    <!-- Confirm showing or hiding a post on the home page -->
     <div v-if="confirmPost" class="overlay" @click.self="closeConfirm">
-      <div class="modal confirm" role="dialog" aria-modal="true" aria-label="Show post on the home page">
-        <h3>Show this post on the home page?</h3>
+      <div
+        class="modal confirm"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="confirmNext ? 'Show post on the home page' : 'Hide post from the home page'"
+      >
+        <h3>{{ confirmNext ? 'Show this post on the home page?' : 'Hide this post from the home page?' }}</h3>
         <p class="confirm-text">
-          <strong>{{ confirmPost.title }}</strong> will appear in the News &amp; posts section on the home page.
+          <strong>{{ confirmPost.title }}</strong>
+          {{
+            confirmNext
+              ? 'will appear in the News & posts section on the home page.'
+              : 'will no longer appear in the News & posts section on the home page.'
+          }}
         </p>
         <p class="error" v-if="confirmError">{{ confirmError }}</p>
         <div class="modal-actions">
           <button type="button" class="ghost" :disabled="confirming" @click="closeConfirm">Cancel</button>
           <button type="button" class="primary" :disabled="confirming" @click="confirmShowOnHome">
-            {{ confirming ? 'Showing...' : 'Confirm' }}
+            {{ confirming ? 'Saving...' : confirmNext ? 'Confirm' : 'Hide' }}
           </button>
         </div>
       </div>

@@ -101,9 +101,25 @@ async function save(): Promise<void> {
   }
 }
 
-async function toggleHome(post: Post, event: Event): Promise<void> {
+// Checking a post asks for confirmation first; hiding one takes effect at once.
+const confirmPost = ref<Post | null>(null)
+const confirming = ref(false)
+const confirmError = ref('')
+
+function toggleHome(post: Post, event: Event): void {
   const input = event.target as HTMLInputElement
   const next = input.checked
+  if (next) {
+    // Keep the box unticked until the confirmation is accepted.
+    input.checked = false
+    confirmPost.value = post
+    confirmError.value = ''
+    return
+  }
+  void setShowOnHome(post, false)
+}
+
+async function setShowOnHome(post: Post, next: boolean): Promise<void> {
   busyId.value = post._id
   error.value = ''
   message.value = ''
@@ -114,10 +130,32 @@ async function toggleHome(post: Post, event: Event): Promise<void> {
       ? `"${post.title}" will show on the home page.`
       : `"${post.title}" is hidden from the home page.`
   } catch (e) {
-    input.checked = !next
     error.value = e instanceof Error ? e.message : 'Could not update the post.'
   } finally {
     busyId.value = null
+  }
+}
+
+function closeConfirm(): void {
+  if (confirming.value) return
+  confirmPost.value = null
+  confirmError.value = ''
+}
+
+async function confirmShowOnHome(): Promise<void> {
+  const post = confirmPost.value
+  if (!post) return
+  confirming.value = true
+  confirmError.value = ''
+  try {
+    const updated = await feathers.service('posts').patch(post._id, { showOnHome: true })
+    post.showOnHome = updated.showOnHome
+    message.value = `"${post.title}" will show on the home page.`
+    confirmPost.value = null
+  } catch (e) {
+    confirmError.value = e instanceof Error ? e.message : 'Could not update the post.'
+  } finally {
+    confirming.value = false
   }
 }
 
@@ -201,6 +239,23 @@ const excerpt = (body: string): string => {
       </nav>
     </template>
 
+    <!-- Confirm showing a post on the home page -->
+    <div v-if="confirmPost" class="overlay" @click.self="closeConfirm">
+      <div class="modal confirm" role="dialog" aria-modal="true" aria-label="Show post on the home page">
+        <h3>Show this post on the home page?</h3>
+        <p class="confirm-text">
+          <strong>{{ confirmPost.title }}</strong> will appear in the News &amp; posts section on the home page.
+        </p>
+        <p class="error" v-if="confirmError">{{ confirmError }}</p>
+        <div class="modal-actions">
+          <button type="button" class="ghost" :disabled="confirming" @click="closeConfirm">Cancel</button>
+          <button type="button" class="primary" :disabled="confirming" @click="confirmShowOnHome">
+            {{ confirming ? 'Showing...' : 'Confirm' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- New / edit post -->
     <div v-if="showForm" class="overlay" @click.self="showForm = false">
       <div class="modal" role="dialog" aria-modal="true" :aria-label="editingId ? 'Edit post' : 'New post'">
@@ -268,5 +323,7 @@ button.ghost { background: #eef1ef; color: #333; border: none; border-radius: 6p
 .modal h3 { margin: 0 0 0.5rem; }
 .modal label { display: block; font-size: 0.85rem; font-weight: 600; margin: 0.8rem 0 0.3rem; }
 .modal input, .modal textarea { width: 100%; padding: 0.6rem; border: 1px solid #d0d0d0; border-radius: 6px; font: inherit; box-sizing: border-box; }
+.confirm { max-width: 440px; }
+.confirm-text { margin: 0.4rem 0 0; color: #4a554f; font-size: 0.92rem; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 1.2rem; }
 </style>

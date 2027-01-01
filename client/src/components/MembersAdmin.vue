@@ -194,7 +194,6 @@ const date = (value: string): string => new Date(value).toLocaleDateString()
           <div><dt>Consent given</dt><dd>{{ date(selected.consentAt) }}</dd></div>
           <template v-if="selected.status !== 'pending'">
             <div><dt>Decided by</dt><dd>{{ dash(selected.reviewedBy) }}<span class="sub" v-if="selected.reviewedAt">{{ date(selected.reviewedAt) }}</span></dd></div>
-            <div v-if="selected.reviewNote"><dt>Feedback given</dt><dd>“{{ selected.reviewNote }}”</dd></div>
           </template>
         </dl>
 

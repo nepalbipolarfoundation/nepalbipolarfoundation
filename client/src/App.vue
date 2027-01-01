@@ -16,7 +16,7 @@
   between these screens — they react to the store automatically.
   ============================================================ -->
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useAuthStore } from "./stores/auth";
 import feathers, { SERVER_URL, type Banner, type Post } from "./feathers";
 import { sanitizeRichText } from "./richtext";
@@ -84,7 +84,14 @@ function goPostsPage(next: number): void {
 
 // ---- Home banner (super admin's Banner screen) ----
 const banner = ref<Banner | null>(null);
-const bannerExpanded = ref(false);
+const bannerModalOpen = ref(false);
+
+function closeBannerModal(): void {
+  bannerModalOpen.value = false;
+}
+function onKeydown(e: KeyboardEvent): void {
+  if (e.key === "Escape" && bannerModalOpen.value) closeBannerModal();
+}
 const bannerVisible = computed(
   () =>
     !!banner.value &&
@@ -124,7 +131,10 @@ onMounted(async () => {
   await loadMemberCount();
   await loadPosts();
   await loadBanner();
+  window.addEventListener("keydown", onKeydown);
 });
+
+onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 </script>
 
 <template>
@@ -133,6 +143,26 @@ onMounted(async () => {
     <div v-if="!auth.isAuthenticated" class="page">
       <!-- The banner at its natural ratio, so the whole image shows -->
       <header class="hero" aria-label="Nepal Bipolar Foundation banner"></header>
+
+      <!-- Full banner in a modal when See more is clicked -->
+      <div
+        v-if="bannerModalOpen && bannerVisible && banner"
+        class="modal-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Banner details"
+        @click.self="closeBannerModal"
+      >
+        <div class="banner-modal">
+          <button type="button" class="modal-close" aria-label="Close" @click="closeBannerModal">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+          </button>
+          <strong v-if="banner.title">{{ banner.title }}</strong>
+          <p v-if="banner.message">{{ banner.message }}</p>
+        </div>
+      </div>
 
       <main class="container">
         <div class="welcome">
@@ -149,15 +179,15 @@ onMounted(async () => {
               <strong v-if="banner.title">{{ banner.title }}</strong>
               <p
                 v-if="banner.message"
-                :class="{ clipped: bannerLong && !bannerExpanded }"
+                :class="{ clipped: bannerLong }"
               >{{ banner.message }}</p>
               <button
                 v-if="bannerLong"
                 type="button"
                 class="see-more"
-                @click="bannerExpanded = !bannerExpanded"
+                @click="bannerModalOpen = true"
               >
-                {{ bannerExpanded ? "See less" : "See more" }}
+                See more
               </button>
             </div>
           </div>
@@ -378,6 +408,58 @@ body {
 }
 .see-more:hover {
   text-decoration: underline;
+}
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(15, 32, 20, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.banner-modal {
+  position: relative;
+  width: min(640px, 100%);
+  max-height: 85vh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 16px;
+  border-left: 6px solid #1d7a3a;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25);
+  padding: 1.6rem 1.8rem;
+}
+.banner-modal strong {
+  display: block;
+  color: #173d24;
+  font-size: 1.15rem;
+  padding-right: 2rem;
+}
+.banner-modal p {
+  margin: 0.6rem 0 0;
+  color: #3c4c41;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.modal-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: #f1f5f2;
+  color: #2e5a3b;
+  cursor: pointer;
+}
+.modal-close:hover {
+  background: #e2ede5;
 }
 
 /* ---------- Content ---------- */

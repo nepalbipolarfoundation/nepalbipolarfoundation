@@ -15,9 +15,10 @@ export const postsTable: Table = {
     body TEXT NOT NULL,
     authorName TEXT,
     authorEmail TEXT,
+    showOnHome INTEGER NOT NULL DEFAULT 1,
     createdAt TEXT NOT NULL,
     updatedAt TEXT NOT NULL
   )`,
-  fields: ['_id', 'title', 'body', 'authorName', 'authorEmail', 'createdAt', 'updatedAt'],
-  defaults: { authorName: null, authorEmail: null },
+  fields: ['_id', 'title', 'body', 'authorName', 'authorEmail', 'showOnHome', 'createdAt', 'updatedAt'],
+  defaults: { authorName: null, authorEmail: null, showOnHome: 1 },
 }

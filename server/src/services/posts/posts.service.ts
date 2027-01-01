@@ -27,6 +27,7 @@ export interface Post {
   body: string
   authorName: string | null
   authorEmail: string | null
+  showOnHome: boolean
   createdAt: string
   updatedAt: string
 }
@@ -39,6 +40,40 @@ const MAX_LIMIT = 50
 // The table's own service, for storage; the methods below add
 // validation, paging and the super-admin gate around it.
 const store = tursoService(postsTable)
+
+const fromRow = (row: unknown): Post => {
+  const r = row as Record<string, unknown>
+  return {
+    _id: String(r._id),
+    title: String(r.title),
+    body: String(r.body),
+    authorName: (r.authorName as string | null) ?? null,
+    authorEmail: (r.authorEmail as string | null) ?? null,
+    showOnHome: r.showOnHome === undefined || r.showOnHome === null ? true : Number(r.showOnHome) === 1,
+    createdAt: String(r.createdAt),
+    updatedAt: String(r.updatedAt),
+  }
+}
+
+// Existing tables were made before posts could be hidden from the home
+// page: add the column, defaulting every existing post to shown.
+export async function ensurePostsTable(): Promise<void> {
+  const info = await turso().execute('PRAGMA table_info(posts)')
+  const have = new Set(info.rows.map((row) => String((row as unknown as Record<string, unknown>).name)))
+  if (!have.has('showOnHome')) {
+    await turso().execute('ALTER TABLE posts ADD COLUMN showOnHome INTEGER NOT NULL DEFAULT 1')
+  }
+}
+
+const showFlag = (value: unknown, fallback: boolean): boolean => {
+  if (value === undefined) return fallback
+  if (typeof value === 'boolean') return value
+  if (value === 1 || value === 0) return value === 1
+  if (typeof value === 'string' && (value === '1' || value === '0' || value.toLowerCase() === 'true' || value.toLowerCase() === 'false')) {
+    return value === '1' || value.toLowerCase() === 'true'
+  }
+  throw new BadRequest('showOnHome must be true or false.')
+}
 
 // Keep only the simple formatting the post editor produces,
 // dropping scripts, styles and every attribute.
@@ -96,61 +131,68 @@ interface Caller {
 
 const posts = {
   async find(params: { query?: Row } = {}): Promise<{ data: Post[]; total: number; limit: number; skip: number }> {
-    const { limit, skip } = pageArgs(params.query ?? {})
-    const totalResult = await turso().execute('SELECT COUNT(*) AS n FROM posts')
+    const query = params.query ?? {}
+    const { limit, skip } = pageArgs(query)
+    // The home page asks for showOnHome=1 only; the admin list omits it.
+    const filterShow =
+      query.showOnHome === undefined || query.showOnHome === null || query.showOnHome === ''
+        ? null
+        : showFlag(query.showOnHome, true)
+    const where = filterShow === null ? '' : ' WHERE showOnHome = ?'
+    const filterArgs = filterShow === null ? [] : [filterShow ? 1 : 0]
+    const totalResult = await turso().execute({
+      sql: `SELECT COUNT(*) AS n FROM posts${where}`,
+      args: filterArgs,
+    })
     const total = Number((totalResult.rows[0] as unknown as Record<string, unknown>).n)
     const result = await turso().execute({
-      sql: 'SELECT * FROM posts ORDER BY createdAt DESC LIMIT ? OFFSET ?',
-      args: [limit, skip],
+      sql: `SELECT * FROM posts${where} ORDER BY createdAt DESC LIMIT ? OFFSET ?`,
+      args: [...filterArgs, limit, skip],
     })
-    const data = result.rows.map((row) => {
-      const r = row as unknown as Record<string, unknown>
-      return {
-        _id: String(r._id),
-        title: String(r.title),
-        body: String(r.body),
-        authorName: (r.authorName as string | null) ?? null,
-        authorEmail: (r.authorEmail as string | null) ?? null,
-        createdAt: String(r.createdAt),
-        updatedAt: String(r.updatedAt),
-      }
-    })
-    return { data, total, limit, skip }
+    return { data: result.rows.map(fromRow), total, limit, skip }
   },
 
   async get(id: string): Promise<Post> {
-    return (await store.get(id)) as unknown as Post
+    return fromRow(await store.get(id))
   },
 
   async create(data: Row, params: { user?: Caller } = {}): Promise<Post> {
     const problem = refusal(data)
     if (problem) throw new BadRequest(problem.message, { errors: { [problem.field]: problem.message } })
     const user = params.user
-    return (await store.create({
-      title: String(data.title).trim().slice(0, MAX_TITLE),
-      body: cleanBody(data.body).slice(0, MAX_BODY),
-      // Posts speak for the foundation, not for the admin personally.
-      authorName: 'Nepal Bipolar Foundation',
-      authorEmail: typeof user?.email === 'string' ? user.email : null,
-    })) as unknown as Post
+    const showOnHome = showFlag(data.showOnHome, true)
+    return fromRow(
+      await store.create({
+        title: String(data.title).trim().slice(0, MAX_TITLE),
+        body: cleanBody(data.body).slice(0, MAX_BODY),
+        // Posts speak for the foundation, not for the admin personally.
+        authorName: 'Nepal Bipolar Foundation',
+        authorEmail: typeof user?.email === 'string' ? user.email : null,
+        showOnHome: showOnHome ? 1 : 0,
+      }),
+    )
   },
 
   async patch(id: string, data: Row): Promise<Post> {
-    const current = (await store.get(id)) as unknown as Post
+    const current = fromRow(await store.get(id))
     const merged = {
       title: typeof data.title === 'string' ? data.title : current.title,
       body: typeof data.body === 'string' ? data.body : current.body,
     }
     const problem = refusal(merged)
     if (problem) throw new BadRequest(problem.message, { errors: { [problem.field]: problem.message } })
-    return (await store.patch(id, {
-      title: merged.title.trim().slice(0, MAX_TITLE),
-      body: cleanBody(merged.body).slice(0, MAX_BODY),
-    })) as unknown as Post
+    const showOnHome = showFlag(data.showOnHome, current.showOnHome)
+    return fromRow(
+      await store.patch(id, {
+        title: merged.title.trim().slice(0, MAX_TITLE),
+        body: cleanBody(merged.body).slice(0, MAX_BODY),
+        showOnHome: showOnHome ? 1 : 0,
+      }),
+    )
   },
 
   async remove(id: string): Promise<Post> {
-    return (await store.remove(id)) as unknown as Post
+    return fromRow(await store.remove(id))
   },
 }
 

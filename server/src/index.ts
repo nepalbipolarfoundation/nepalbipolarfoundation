@@ -16,6 +16,7 @@ import { userDetailsTable } from './services/user-details/user-details.model.js'
 import { ensureMembersTable } from './services/members/members.service.js'
 import { signInLinksTable } from './services/sign-in/sign-in-links.model.js'
 import { postsTable } from './services/posts/posts.model.js'
+import { ensurePostsTable } from './services/posts/posts.service.js'
 import { bannersTable } from './services/banners/banners.model.js'
 
 // The port: $PORT when the host provides one (Render does), else
@@ -28,6 +29,7 @@ async function start(): Promise<void> {
     // The tables in Turso (db_url and db_token in .env), created once if absent.
     const tables: Table[] = [usersTable, userDetailsTable, signInLinksTable, postsTable, bannersTable]
     for (const table of tables) await createTable(table)
+    await ensurePostsTable()
     await ensureMembersTable()
     console.log('Turso connected: users, user_details, sign_in_links and members tables ready')
 

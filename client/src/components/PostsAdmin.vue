@@ -31,7 +31,7 @@ const showForm = ref(false)
 const editingId = ref<string | null>(null)
 const saving = ref(false)
 const formError = ref('')
-const form = ref({ title: '', body: '' })
+const form = ref({ title: '', body: '', showOnHome: true })
 
 async function load(): Promise<void> {
   loading.value = true
@@ -59,14 +59,14 @@ function goTo(next: number): void {
 
 function openCreate(): void {
   editingId.value = null
-  form.value = { title: '', body: '' }
+  form.value = { title: '', body: '', showOnHome: true }
   formError.value = ''
   showForm.value = true
 }
 
 function openEdit(post: Post): void {
   editingId.value = post._id
-  form.value = { title: post.title, body: post.body }
+  form.value = { title: post.title, body: post.body, showOnHome: post.showOnHome }
   formError.value = ''
   showForm.value = true
 }
@@ -83,13 +83,13 @@ async function save(): Promise<void> {
   }
   saving.value = true
   try {
-    const data = { title: form.value.title.trim(), body: form.value.body }
+    const data = { title: form.value.title.trim(), body: form.value.body, showOnHome: form.value.showOnHome }
     if (editingId.value) {
       await feathers.service('posts').patch(editingId.value, data)
-      message.value = 'Post updated.'
+      message.value = data.showOnHome ? 'Post updated.' : 'Post updated and hidden from the home page.'
     } else {
       await feathers.service('posts').create(data)
-      message.value = 'Post published on the home page.'
+      message.value = data.showOnHome ? 'Post published on the home page.' : 'Post saved and hidden from the home page.'
       page.value = 1
     }
     showForm.value = false
@@ -98,6 +98,26 @@ async function save(): Promise<void> {
     formError.value = e instanceof Error ? e.message : 'Could not save the post.'
   } finally {
     saving.value = false
+  }
+}
+
+async function toggleHome(post: Post, event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const next = input.checked
+  busyId.value = post._id
+  error.value = ''
+  message.value = ''
+  try {
+    const updated = await feathers.service('posts').patch(post._id, { showOnHome: next })
+    post.showOnHome = updated.showOnHome
+    message.value = updated.showOnHome
+      ? `"${post.title}" will show on the home page.`
+      : `"${post.title}" is hidden from the home page.`
+  } catch (e) {
+    input.checked = !next
+    error.value = e instanceof Error ? e.message : 'Could not update the post.'
+  } finally {
+    busyId.value = null
   }
 }
 
@@ -141,6 +161,7 @@ const excerpt = (body: string): string => {
         <table>
           <thead>
             <tr>
+              <th class="home-col">Home</th>
               <th>Title</th>
               <th>Preview</th>
               <th>Written</th>
@@ -148,7 +169,18 @@ const excerpt = (body: string): string => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="p in posts" :key="p._id">
+            <tr v-for="p in posts" :key="p._id" :class="{ hidden: !p.showOnHome }">
+              <td class="home-col">
+                <label class="home-check" :title="p.showOnHome ? 'Shown on the home page' : 'Hidden from the home page'">
+                  <input
+                    type="checkbox"
+                    :checked="p.showOnHome"
+                    :disabled="busyId === p._id"
+                    :aria-label="`Show ${p.title} on the home page`"
+                    @change="toggleHome(p, $event)"
+                  />
+                </label>
+              </td>
               <td><strong>{{ p.title }}</strong><span class="sub" v-if="p.authorName">by {{ p.authorName }}</span></td>
               <td class="preview">{{ excerpt(p.body) }}</td>
               <td>{{ date(p.createdAt) }}</td>
@@ -182,6 +214,10 @@ const excerpt = (body: string): string => {
             v-model="form.body"
             placeholder="Write the post…"
           />
+          <label class="check-row" for="post-show-home">
+            <input id="post-show-home" v-model="form.showOnHome" type="checkbox" />
+            Show this post on the home page
+          </label>
           <p class="error">{{ formError }}</p>
           <div class="modal-actions">
             <button type="button" class="ghost" @click="showForm = false">Cancel</button>
@@ -209,6 +245,12 @@ th, td { padding: 0.7rem 0.9rem; text-align: left; border-bottom: 1px solid #eef
 th { background: #f3f6f4; color: #4a554f; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
 tbody tr:last-child td { border-bottom: none; }
 .preview { color: #555; max-width: 420px; }
+.home-col { width: 70px; text-align: center; }
+.home-check { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.home-check input { width: 18px; height: 18px; cursor: pointer; accent-color: #2e7d32; }
+tbody tr.hidden td { opacity: 0.72; }
+.check-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; font-weight: 600; margin-top: 0.9rem; cursor: pointer; }
+.check-row input { width: auto; margin: 0; accent-color: #2e7d32; }
 .sub { display: block; color: #888; font-size: 0.8rem; margin-top: 0.15rem; }
 .actions { white-space: nowrap; }
 .actions button { padding: 0.35rem 0.7rem; border: none; border-radius: 6px; font-size: 0.8rem; cursor: pointer; margin-right: 0.4rem; }

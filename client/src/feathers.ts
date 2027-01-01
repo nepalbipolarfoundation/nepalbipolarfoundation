@@ -58,6 +58,7 @@ export interface Post {
   body: string
   authorName: string | null
   authorEmail: string | null
+  showOnHome: boolean
   createdAt: string
   updatedAt: string
 }
@@ -98,10 +99,10 @@ export interface ServiceTypes {
     }): Promise<Member>
   }
   posts: {
-    find(params?: { query?: { $limit?: number; $skip?: number } }): Promise<{ data: Post[]; total: number; limit: number; skip: number }>
+    find(params?: { query?: { $limit?: number; $skip?: number; showOnHome?: 1 | 0 } }): Promise<{ data: Post[]; total: number; limit: number; skip: number }>
     get(id: string): Promise<Post>
-    create(data: { title: string; body: string }): Promise<Post>
-    patch(id: string, data: { title?: string; body?: string }): Promise<Post>
+    create(data: { title: string; body: string; showOnHome?: boolean }): Promise<Post>
+    patch(id: string, data: { title?: string; body?: string; showOnHome?: boolean }): Promise<Post>
     remove(id: string): Promise<Post>
   }
   banners: {

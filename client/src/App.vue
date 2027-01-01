@@ -59,7 +59,7 @@ const postsTotalPages = computed(() => Math.max(1, Math.ceil(postsTotal.value / 
 async function loadPosts(): Promise<void> {
   try {
     const result = await feathers.service("posts").find({
-      query: { $limit: POSTS_PAGE_SIZE, $skip: (postsPage.value - 1) * POSTS_PAGE_SIZE },
+      query: { $limit: POSTS_PAGE_SIZE, $skip: (postsPage.value - 1) * POSTS_PAGE_SIZE, showOnHome: 1 },
     });
     posts.value = result.data;
     postsTotal.value = result.total;

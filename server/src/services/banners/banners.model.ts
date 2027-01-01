@@ -1,9 +1,9 @@
 // ============================================================
 // banners.model.ts — The banners table in Turso.
 //
-// One row (id "home") holds the editable banner shown on the home
-// page in the spot under the member count. Super admins can edit
-// its title and message and turn it on or off.
+// Each row is one banner kept in history. Super admins edit its
+// title and message, delete it, and switch whether it shows on the
+// home page under the member count (at most one row is enabled).
 // ============================================================
 
 import type { Table } from '../../turso-service.js'

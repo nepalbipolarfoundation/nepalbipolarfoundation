@@ -395,8 +395,10 @@
         <tr><td><span class="method method-post">POST</span></td><td><code>/posts</code></td><td>SUPER_ADMIN</td><td>Write a post ({ title, body })</td></tr>
         <tr><td><span class="method method-patch">PATCH</span></td><td><code>/posts/:id</code></td><td>SUPER_ADMIN</td><td>Edit a post</td></tr>
         <tr><td><span class="method method-del">DELETE</span></td><td><code>/posts/:id</code></td><td>SUPER_ADMIN</td><td>Delete a post</td></tr>
-        <tr><td><span class="method method-get">GET</span></td><td><code>/banners</code></td><td>—</td><td>The editable home page banner (one row, id <code>home</code>: title, message, enabled)</td></tr>
-        <tr><td><span class="method method-patch">PATCH</span></td><td><code>/banners/home</code></td><td>SUPER_ADMIN</td><td>Edit the home page banner or switch it on/off ({ title?, message?, enabled? })</td></tr>
+        <tr><td><span class="method method-get">GET</span></td><td><code>/banners</code></td><td>—</td><td>Every home page banner, newest first (kept as history rows: title, message, enabled)</td></tr>
+        <tr><td><span class="method method-post">POST</span></td><td><code>/banners</code></td><td>SUPER_ADMIN</td><td>Add a banner ({ title, message, enabled? })</td></tr>
+        <tr><td><span class="method method-patch">PATCH</span></td><td><code>/banners/:id</code></td><td>SUPER_ADMIN</td><td>Edit a banner or switch it on/off; switching one on turns every other off</td></tr>
+        <tr><td><span class="method method-del">DELETE</span></td><td><code>/banners/:id</code></td><td>SUPER_ADMIN</td><td>Remove a banner</td></tr>
         <tr><td><span class="method method-get">GET</span></td><td><code>/members</code></td><td>JWT</td><td>A super admin lists all applications, newest first (<code>?status=…</code> filters); a member gets only their own record</td></tr>
         <tr><td><span class="method method-patch">PATCH</span></td><td><code>/members/:id</code></td><td>JWT</td><td>Super admin: the one decision on a pending application — approve ({ status: 'approved', reviewNote? }) or reject with feedback ({ status: 'rejected', reviewNote } — required). Member: edit their own details; saving an approved/rejected profile resubmits it as pending. There is no delete</td></tr>
       </table>

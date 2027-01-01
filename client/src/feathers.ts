@@ -106,7 +106,9 @@ export interface ServiceTypes {
   }
   banners: {
     find(): Promise<Banner[]>
+    create(data: { title: string; message: string; enabled?: boolean }): Promise<Banner>
     patch(id: string, data: { title?: string; message?: string; enabled?: boolean }): Promise<Banner>
+    remove(id: string): Promise<Banner>
   }
   'sign-in-links': {
     create(data: { email: string }): Promise<{ message: string }>

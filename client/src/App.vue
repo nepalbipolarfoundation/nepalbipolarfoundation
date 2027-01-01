@@ -84,17 +84,24 @@ function goPostsPage(next: number): void {
 
 // ---- Home banner (super admin's Banner screen) ----
 const banner = ref<Banner | null>(null);
+const bannerExpanded = ref(false);
 const bannerVisible = computed(
   () =>
     !!banner.value &&
     banner.value.enabled &&
     (banner.value.title.trim().length > 0 || banner.value.message.trim().length > 0),
 );
+// A long message is clipped with a "See more" button to expand it.
+const bannerLong = computed(() => {
+  const text = banner.value?.message ?? "";
+  return text.length > 260 || text.split("\n").length > 4;
+});
 
 async function loadBanner(): Promise<void> {
   try {
     const rows = await feathers.service("banners").find();
-    banner.value = rows[0] ?? null;
+    // Only one banner may be enabled; use the newest one if legacy rows disagree.
+    banner.value = rows.find((b) => b.enabled) ?? null;
   } catch {
     banner.value = null;
   }
@@ -140,7 +147,18 @@ onMounted(async () => {
             </span>
             <div class="home-banner" v-if="bannerVisible && banner">
               <strong v-if="banner.title">{{ banner.title }}</strong>
-              <p v-if="banner.message">{{ banner.message }}</p>
+              <p
+                v-if="banner.message"
+                :class="{ clipped: bannerLong && !bannerExpanded }"
+              >{{ banner.message }}</p>
+              <button
+                v-if="bannerLong"
+                type="button"
+                class="see-more"
+                @click="bannerExpanded = !bannerExpanded"
+              >
+                {{ bannerExpanded ? "See less" : "See more" }}
+              </button>
             </div>
           </div>
           <div class="login-float">
@@ -340,6 +358,26 @@ body {
   margin: 0.35rem 0 0;
   color: #3c4c41;
   white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.home-banner p.clipped {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.see-more {
+  margin-top: 0.4rem;
+  padding: 0;
+  background: none;
+  border: none;
+  color: #1d7a3a;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.see-more:hover {
+  text-decoration: underline;
 }
 
 /* ---------- Content ---------- */

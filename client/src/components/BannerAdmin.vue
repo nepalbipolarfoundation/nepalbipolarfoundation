@@ -1,36 +1,41 @@
 <!-- ============================================================
-  BannerAdmin.vue — Edit the home page banner (super admin).
+  BannerAdmin.vue — Manage the home page banners (super admin).
 
-  One editable banner, shown on the home page under the member
-  count in the welcome section. The switch turns it on or off;
-  saving updates its title and message.
+  Every banner is kept as a row, so past banners stay in the
+  list and can be edited or turned back on. Only one banner may
+  be on at a time: switching one on switches every other off.
+  The enabled banner shows on the home page under the member
+  count.
 ============================================================ -->
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import feathers from '../feathers'
+import feathers, { type Banner } from '../feathers'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
 
 const loading = ref(true)
 const saving = ref(false)
-const toggling = ref(false)
+const busyId = ref('')
 const error = ref('')
 const message = ref('')
 
-const form = ref({ title: '', message: '', enabled: false })
+const banners = ref<Banner[]>([])
+
+// Which banner the form is open for: '' when closed, 'new' for a new
+// one, or a banner's id when editing it.
+const editingId = ref('')
+const form = ref({ title: '', message: '' })
+
+const date = (value: string): string => new Date(value).toLocaleDateString('en-GB')
 
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    const rows = await feathers.service('banners').find()
-    const banner = rows[0]
-    if (banner) {
-      form.value = { title: banner.title, message: banner.message, enabled: banner.enabled }
-    }
+    banners.value = await feathers.service('banners').find()
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not load the banner.'
+    error.value = e instanceof Error ? e.message : 'Could not load the banners.'
   } finally {
     loading.value = false
   }
@@ -38,22 +43,23 @@ async function load(): Promise<void> {
 
 onMounted(load)
 
-async function toggleEnabled(): Promise<void> {
-  if (toggling.value) return
-  const want = form.value.enabled
-  toggling.value = true
+function openNew(): void {
   error.value = ''
   message.value = ''
-  try {
-    const saved = await feathers.service('banners').patch('home', { enabled: want })
-    form.value.enabled = saved.enabled
-    message.value = saved.enabled ? 'Banner is now shown on the home page.' : 'Banner is now hidden from the home page.'
-  } catch (e) {
-    form.value.enabled = !want
-    error.value = e instanceof Error ? e.message : 'Could not switch the banner.'
-  } finally {
-    toggling.value = false
-  }
+  editingId.value = 'new'
+  form.value = { title: '', message: '' }
+}
+
+function openEdit(banner: Banner): void {
+  error.value = ''
+  message.value = ''
+  editingId.value = banner._id
+  form.value = { title: banner.title, message: banner.message }
+}
+
+function closeForm(): void {
+  editingId.value = ''
+  form.value = { title: '', message: '' }
 }
 
 async function save(): Promise<void> {
@@ -65,17 +71,62 @@ async function save(): Promise<void> {
   }
   saving.value = true
   try {
-    const saved = await feathers.service('banners').patch('home', {
-      title: form.value.title,
-      message: form.value.message,
-      enabled: form.value.enabled,
-    })
-    form.value = { title: saved.title, message: saved.message, enabled: saved.enabled }
-    message.value = 'Banner saved.'
+    if (editingId.value === 'new') {
+      await feathers.service('banners').create({
+        title: form.value.title,
+        message: form.value.message,
+        enabled: false,
+      })
+      message.value = 'Banner added. Use the switch to show it on the home page.'
+    } else {
+      await feathers.service('banners').patch(editingId.value, {
+        title: form.value.title,
+        message: form.value.message,
+      })
+      message.value = 'Banner saved.'
+    }
+    closeForm()
+    await load()
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Could not save the banner.'
   } finally {
     saving.value = false
+  }
+}
+
+async function toggle(banner: Banner): Promise<void> {
+  if (busyId.value) return
+  const want = !banner.enabled
+  busyId.value = banner._id
+  error.value = ''
+  message.value = ''
+  try {
+    await feathers.service('banners').patch(banner._id, { enabled: want })
+    message.value = want
+      ? 'This banner is now shown on the home page.'
+      : 'This banner is now hidden from the home page.'
+    await load()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Could not switch the banner.'
+  } finally {
+    busyId.value = ''
+  }
+}
+
+async function remove(banner: Banner): Promise<void> {
+  if (busyId.value) return
+  busyId.value = banner._id
+  error.value = ''
+  message.value = ''
+  try {
+    await feathers.service('banners').remove(banner._id)
+    message.value = 'Banner removed.'
+    if (editingId.value === banner._id) closeForm()
+    await load()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Could not remove the banner.'
+  } finally {
+    busyId.value = ''
   }
 }
 </script>
@@ -83,34 +134,18 @@ async function save(): Promise<void> {
 <template>
   <section>
     <div class="toolbar">
-      <h2>Banner</h2>
+      <h2>Banners</h2>
       <span class="role-note" v-if="auth.isSuperAdmin">Super Admin</span>
+      <button class="primary add" v-if="editingId !== 'new'" @click="openNew">+ New banner</button>
     </div>
 
     <p class="error" v-if="error">{{ error }}</p>
     <p class="message" v-if="message">{{ message }}</p>
-    <p class="hint" v-if="loading">Loading the banner...</p>
+    <p class="hint">Only one banner can be turned on at a time. Switching one on switches the others off.</p>
 
-    <div class="card" v-else>
-      <div class="switch-row">
-        <div>
-          <strong>Show banner on the home page</strong>
-          <span class="sub">Turn this off to hide the banner without deleting its text.</span>
-        </div>
-        <label class="switch" :class="{ on: form.enabled }">
-          <input
-            type="checkbox"
-            v-model="form.enabled"
-            role="switch"
-            :aria-checked="form.enabled"
-            aria-label="Show banner on the home page"
-            :disabled="toggling"
-            @change="toggleEnabled"
-          />
-          <span class="slider" aria-hidden="true"></span>
-        </label>
-      </div>
-
+    <!-- New / edit form -->
+    <div class="card form-card" v-if="editingId">
+      <h3>{{ editingId === 'new' ? 'New banner' : 'Edit banner' }}</h3>
       <label for="banner-title">Title</label>
       <input id="banner-title" v-model="form.title" type="text" maxlength="200" placeholder="Banner heading" />
 
@@ -123,17 +158,46 @@ async function save(): Promise<void> {
         placeholder="Write the banner message…"
       ></textarea>
 
-      <div class="preview" v-if="form.title || form.message">
-        <span class="sub">Preview</span>
-        <div class="home-banner">
-          <strong v-if="form.title">{{ form.title }}</strong>
-          <p v-if="form.message">{{ form.message }}</p>
+      <div class="actions">
+        <button class="primary" :disabled="saving" @click="save">
+          {{ saving ? 'Saving...' : 'Save' }}
+        </button>
+        <button class="secondary" :disabled="saving" @click="closeForm">Cancel</button>
+      </div>
+    </div>
+
+    <p class="hint" v-if="loading">Loading the banners...</p>
+    <p class="hint" v-else-if="!banners.length && !editingId">No banners yet. Add one with "New banner".</p>
+
+    <!-- Banner history rows -->
+    <div class="list" v-if="!loading && banners.length">
+      <div class="row" v-for="b in banners" :key="b._id" :class="{ on: b.enabled }">
+        <div class="row-main">
+          <div class="row-title">
+            <strong>{{ b.title || 'Untitled banner' }}</strong>
+            <span class="status" v-if="b.enabled">Showing on home page</span>
+            <span class="status off" v-else>Off</span>
+          </div>
+          <p class="row-message">{{ b.message }}</p>
+          <span class="sub">Created {{ date(b.createdAt) }}</span>
+        </div>
+        <div class="row-actions">
+          <label class="switch" :class="{ on: b.enabled }">
+            <input
+              type="checkbox"
+              :checked="b.enabled"
+              role="switch"
+              :aria-checked="b.enabled"
+              :aria-label="`Show ${b.title || 'banner'} on the home page`"
+              :disabled="busyId === b._id"
+              @change="toggle(b)"
+            />
+            <span class="slider" aria-hidden="true"></span>
+          </label>
+          <button class="secondary" :disabled="busyId === b._id" @click="openEdit(b)">Edit</button>
+          <button class="danger" :disabled="busyId === b._id" @click="remove(b)">Delete</button>
         </div>
       </div>
-
-      <button class="primary" :disabled="saving" @click="save">
-        {{ saving ? 'Saving...' : 'Save' }}
-      </button>
     </div>
   </section>
 </template>
@@ -142,12 +206,24 @@ async function save(): Promise<void> {
 .toolbar { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1rem; }
 .toolbar h2 { margin: 0; color: #2e7d32; }
 .role-note { background: #e8f5e9; color: #2e7d32; font-size: 0.8rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; }
-.hint { color: #777; }
+.add { margin-left: auto; }
+.hint { color: #777; font-size: 0.85rem; }
 .error { color: #c62828; font-size: 0.9rem; }
 .message { color: #2e7d32; font-size: 0.9rem; }
 .card { background: #fff; border-radius: 12px; padding: 1.5rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); max-width: 620px; }
-.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid #eef1ef; }
+.form-card { margin-bottom: 1.2rem; }
+.form-card h3 { margin: 0 0 0.4rem; color: #2e7d32; }
 .sub { display: block; color: #888; font-size: 0.8rem; margin-top: 0.15rem; }
+.list { display: flex; flex-direction: column; gap: 0.8rem; max-width: 760px; }
+.row { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; background: #fff; border: 1px solid #eef1ef; border-radius: 12px; padding: 1rem 1.2rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05); }
+.row.on { border-color: #b9dfc5; border-left: 5px solid #1d7a3a; }
+.row-main { min-width: 0; flex: 1; }
+.row-title { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.row-title strong { color: #173d24; }
+.status { background: #e8f5e9; color: #2e7d32; font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; }
+.status.off { background: #f1f3f2; color: #777; }
+.row-message { margin: 0.35rem 0 0; color: #3c4c41; white-space: pre-line; word-break: break-word; }
+.row-actions { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
 .switch { position: relative; display: inline-block; width: 48px; height: 26px; flex-shrink: 0; }
 .switch input { opacity: 0; width: 0; height: 0; }
 .slider { position: absolute; inset: 0; background: #cbd5cf; border-radius: 999px; transition: background 0.15s; cursor: pointer; }
@@ -156,10 +232,13 @@ async function save(): Promise<void> {
 .switch.on .slider::before { transform: translateX(22px); }
 label { display: block; font-size: 0.85rem; font-weight: 600; margin: 0.8rem 0 0.3rem; }
 input[type='text'], textarea { width: 100%; padding: 0.6rem; border: 1px solid #d0d0d0; border-radius: 6px; font: inherit; box-sizing: border-box; }
-.preview { margin-top: 1rem; }
-.home-banner { margin-top: 0.4rem; padding: 1rem 1.2rem; border-radius: 12px; background: #fff; border: 1px solid #dcebe0; border-left: 6px solid #1d7a3a; box-shadow: 0 4px 14px rgba(23, 61, 36, 0.06); }
-.home-banner strong { display: block; color: #173d24; font-size: 1.05rem; }
-.home-banner p { margin: 0.35rem 0 0; color: #3c4c41; white-space: pre-line; }
-button.primary { margin-top: 1.2rem; background: #2e7d32; color: #fff; border: none; border-radius: 6px; padding: 0.55rem 1.1rem; font-size: 0.9rem; cursor: pointer; }
-button.primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.actions { display: flex; gap: 0.6rem; margin-top: 1.2rem; }
+button.primary { background: #2e7d32; color: #fff; border: none; border-radius: 6px; padding: 0.55rem 1.1rem; font-size: 0.9rem; cursor: pointer; }
+button.secondary { background: #fff; color: #2e7d32; border: 1px solid #b9dfc5; border-radius: 6px; padding: 0.45rem 0.8rem; font-size: 0.85rem; cursor: pointer; }
+button.danger { background: #fff; color: #c62828; border: 1px solid #f0c4c4; border-radius: 6px; padding: 0.45rem 0.8rem; font-size: 0.85rem; cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .row { flex-direction: column; }
+  .row-actions { width: 100%; justify-content: flex-end; }
+}
 </style>
